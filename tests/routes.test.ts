@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { NextRequest } from "next/server";
+import { GET as login } from "../src/app/api/auth/login/route";
+import { GET as callback } from "../src/app/api/auth/callback/route";
+import { POST as logout } from "../src/app/api/auth/logout/route";
+import { GET as logtime } from "../src/app/api/logtime/route";
+import { SESSION_COOKIE, STATE_COOKIE } from "../src/lib/config";
+import { createSession, readSession } from "../src/lib/session";
+
+process.env.APP_URL = "https://logtime.example.com";
+process.env.FORTY_TWO_CLIENT_ID = "test-client-id";
+process.env.FORTY_TWO_CLIENT_SECRET = "test-client-secret";
+process.env.SESSION_SECRET = "route-test-secret-of-more-than-32-characters";
+
+test("login uses a fixed callback and stores a secure HttpOnly OAuth state", async () => {
+  const response = await login();
+  const url = new URL(response.headers.get("location")!);
+  assert.equal(url.origin, "https://api.intra.42.fr");
+  assert.equal(url.searchParams.get("redirect_uri"), "https://logtime.example.com/api/auth/callback");
+  assert.equal(url.searchParams.get("scope"), "public");
+  assert.equal(url.searchParams.get("state"), response.cookies.get(STATE_COOKIE)?.value);
+  assert.match(response.headers.get("set-cookie")!, /HttpOnly/);
+  assert.match(response.headers.get("set-cookie")!, /Secure/);
+});
+
+test("callback rejects mismatched state before exchanging an authorization code", async () => {
+  const response = await callback(new NextRequest("https://logtime.example.com/api/auth/callback?state=wrong&code=anything", {
+    headers: { cookie: `${STATE_COOKIE}=expected` },
+  }));
+  assert.match(response.headers.get("location")!, /error=state/);
+  assert.equal(response.cookies.get(SESSION_COOKIE), undefined);
+});
+
+test("real route handlers complete OAuth, restrict data to the signed-in user, and keep tokens private", async () => {
+  const originalFetch = global.fetch;
+  let requestedUser = "";
+  global.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/oauth/token") {
+      const body = new URLSearchParams(String(init?.body));
+      assert.equal(body.get("code"), "test-code");
+      assert.equal(body.get("client_secret"), "test-client-secret");
+      return Response.json({ access_token: "secret-user-token", expires_in: 7200 });
+    }
+    if (url.pathname === "/v2/me") return Response.json({ id: 42, login: "testuser" });
+    requestedUser = url.pathname;
+    return Response.json(url.searchParams.has("filter[active]") ? [] : [
+      { id: 1, begin_at: "2026-09-01T10:00:00Z", end_at: "2026-09-01T11:30:30Z" },
+    ]);
+  };
+  try {
+    const response = await callback(new NextRequest("https://logtime.example.com/api/auth/callback?state=expected&code=test-code", {
+      headers: { cookie: `${STATE_COOKIE}=expected` },
+    }));
+    const cookie = response.cookies.get(SESSION_COOKIE)!.value;
+    assert.equal((await readSession(cookie, process.env.SESSION_SECRET!))?.userId, 42);
+    const totals = await logtime(new NextRequest("https://logtime.example.com/api/logtime?timezone=UTC&userId=999", {
+      headers: { cookie: `${SESSION_COOKIE}=${cookie}` },
+    }));
+    assert.equal(totals.status, 200);
+    assert.equal(requestedUser, "/v2/users/42/locations");
+    assert.match(totals.headers.get("cache-control")!, /no-store/);
+    const body = await totals.text();
+    assert.equal(body.includes("secret-user-token"), false);
+    assert.equal(JSON.parse(body).months[0].minutes, 90);
+  } finally { global.fetch = originalFetch; }
+});
+
+test("logtime requires authentication and validates the timezone", async () => {
+  assert.equal((await logtime(new NextRequest("https://logtime.example.com/api/logtime?timezone=UTC"))).status, 401);
+  const cookie = await createSession({ userId: 42, login: "testuser", accessToken: "token", expiresAt: Math.floor(Date.now() / 1000) + 1000 }, process.env.SESSION_SECRET!);
+  assert.equal((await logtime(new NextRequest("https://logtime.example.com/api/logtime?timezone=invalid", {
+    headers: { cookie: `${SESSION_COOKIE}=${cookie}` },
+  }))).status, 400);
+});
+
+test("logout rejects cross-origin requests and expires the session on a same-origin POST", async () => {
+  assert.equal((await logout(new NextRequest("https://logtime.example.com/api/auth/logout", { method: "POST", headers: { origin: "https://other.example.com" } }))).status, 403);
+  const response = await logout(new NextRequest("https://logtime.example.com/api/auth/logout", { method: "POST", headers: { origin: "https://logtime.example.com" } }));
+  assert.equal(response.status, 303);
+  assert.equal(response.cookies.get(SESSION_COOKIE)?.value, "");
+  assert.match(response.headers.get("set-cookie")!, /Max-Age=0/);
+});

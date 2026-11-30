@@ -1,0 +1,108 @@
+import { Temporal } from "@js-temporal/polyfill";
+import type { Location } from "./logtime";
+
+const ORIGIN = "https://api.intra.42.fr";
+const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+// Shared by clients in this server instance. Other Vercel instances can still
+// hit the app-wide quota, so 429 must also be handled explicitly.
+let nextRequestAt = 0;
+
+export class FortyTwoApiError extends Error {
+  constructor(public status: number, public retryAfter?: number) {
+    super(`42 API request failed (${status})`);
+  }
+}
+
+type ClientOptions = { fetch?: typeof fetch; sleep?: (milliseconds: number) => Promise<void> };
+
+export class FortyTwoClient {
+  private fetcher: typeof fetch;
+  private sleep: (milliseconds: number) => Promise<void>;
+  private deadline = Date.now() + 50_000;
+
+  constructor(private accessToken: string, options: ClientOptions = {}) {
+    this.fetcher = options.fetch ?? fetch;
+    this.sleep = options.sleep ?? pause;
+  }
+
+  private async request(path: string): Promise<Response> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const wait = Math.max(0, nextRequestAt - Date.now());
+      if (Date.now() + wait > this.deadline) throw new FortyTwoApiError(504);
+      nextRequestAt = Date.now() + wait + 550;
+      await this.sleep(wait);
+      let response: Response;
+      try {
+        response = await this.fetcher(`${ORIGIN}${path}`, {
+          headers: { Authorization: `Bearer ${this.accessToken}`, Accept: "application/json" },
+          cache: "no-store", signal: AbortSignal.timeout(Math.max(1, Math.min(10_000, this.deadline - Date.now()))),
+        });
+      } catch { throw new FortyTwoApiError(504); }
+      if (response.ok) return response;
+      const retryHeader = response.headers.get("Retry-After");
+      const retryAfter = retryHeader && /^\d+$/.test(retryHeader)
+        ? Number(retryHeader) : retryHeader ? Math.max(0, Math.ceil((Date.parse(retryHeader) - Date.now()) / 1000)) : 1;
+      if (response.status === 429 && attempt < 2 && Number.isFinite(retryAfter) && retryAfter <= 3) {
+        await this.sleep(Math.max(550, retryAfter * 1000));
+        continue;
+      }
+      throw new FortyTwoApiError(response.status, Number.isFinite(retryAfter) ? retryAfter : undefined);
+    }
+    throw new FortyTwoApiError(429);
+  }
+
+  async getMe(): Promise<{ id: number; login: string }> {
+    const data = await (await this.request("/v2/me")).json();
+    if (!Number.isSafeInteger(data?.id) || data.id <= 0 || typeof data.login !== "string" || !data.login) {
+      throw new FortyTwoApiError(502);
+    }
+    return { id: data.id, login: data.login };
+  }
+
+  private async locations(userId: number, filters: Record<string, string>): Promise<Location[]> {
+    const locations: Location[] = [];
+    for (let page = 1; page <= 100; page++) {
+      const query = new URLSearchParams({ ...filters, sort: "id", "page[size]": "100", "page[number]": String(page) });
+      const response = await this.request(`/v2/users/${userId}/locations?${query}`);
+      const data: unknown = await response.json();
+      if (!Array.isArray(data)) throw new FortyTwoApiError(502);
+      for (const item of data) {
+        if (!item || !Number.isSafeInteger(item.id) || typeof item.begin_at !== "string" ||
+          (item.end_at !== null && typeof item.end_at !== "string")) throw new FortyTwoApiError(502);
+        try {
+          Temporal.Instant.from(item.begin_at);
+          if (item.end_at !== null) Temporal.Instant.from(item.end_at);
+        } catch { throw new FortyTwoApiError(502); }
+        locations.push({ id: item.id, begin_at: item.begin_at, end_at: item.end_at });
+      }
+      const hasNext = /rel=["']?next["']?(?:[,;\s]|$)/.test(response.headers.get("Link") ?? "");
+      if (!hasNext && data.length < 100) return locations;
+    }
+    // A truncated history is an error, never a plausible-looking partial total.
+    throw new FortyTwoApiError(504);
+  }
+
+  async getLocations(userId: number, since: string, snapshot: string): Promise<Location[]> {
+    if (!Number.isSafeInteger(userId) || userId <= 0) throw new FortyTwoApiError(400);
+    // Read active sessions first, then include sessions that closed during the
+    // fetch. The calculator still clips every interval to the original snapshot.
+    const active = await this.locations(userId, { "filter[active]": "true" });
+    const through = new Date(Math.max(Date.now(), Date.parse(snapshot))).toISOString();
+    const closed = await this.locations(userId, { "range[end_at]": `${since},${through}` });
+    return [...new Map([...active, ...closed].map(location => [location.id, location])).values()];
+  }
+}
+
+export async function exchangeCode(code: string, config: { clientId: string; clientSecret: string; callbackUrl: string }) {
+  const response = await fetch(`${ORIGIN}/oauth/token`, {
+    method: "POST", cache: "no-store", signal: AbortSignal.timeout(10_000),
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({ grant_type: "authorization_code", client_id: config.clientId,
+      client_secret: config.clientSecret, code, redirect_uri: config.callbackUrl }),
+  });
+  if (!response.ok) throw new FortyTwoApiError(response.status);
+  const data = await response.json();
+  if (typeof data.access_token !== "string" || !data.access_token ||
+    typeof data.expires_in !== "number" || data.expires_in <= 0) throw new FortyTwoApiError(502);
+  return { accessToken: data.access_token as string, expiresAt: Math.floor(Date.now() / 1000) + Math.floor(data.expires_in) - 30 };
+}

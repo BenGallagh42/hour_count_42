@@ -1,0 +1,66 @@
+# 42 · Logtime
+
+Une page pour se connecter avec 42 et voir son temps de connexion **chaque mois depuis septembre 2026**, en heures et minutes. Next.js, déployable directement sur Vercel, sans base de données.
+
+## Configuration sur Vercel
+
+1. Importe ce dépôt GitHub dans Vercel. Le framework **Next.js** est détecté automatiquement ; conserve les commandes par défaut. Utilise Node.js **22 ou 24**.
+2. Dans l’[Intra 42 → Applications](https://profile.intra.42.fr/oauth/applications), crée une application OAuth avec le scope **public**. Enregistre cette URI de redirection, en remplaçant le domaine par celui de ton projet :
+
+   ```text
+   https://ton-projet.vercel.app/api/auth/callback
+   ```
+
+3. Dans Vercel → Settings → Environment Variables, ajoute ces quatre variables pour **Production** :
+
+   | Variable | Valeur |
+   | --- | --- |
+   | `FORTY_TWO_CLIENT_ID` | L’UID de l’application 42 |
+   | `FORTY_TWO_CLIENT_SECRET` | Le secret de l’application 42 |
+   | `SESSION_SECRET` | Une chaîne aléatoire générée avec `openssl rand -hex 32` |
+   | `APP_URL` | `https://ton-projet.vercel.app` (sans chemin) |
+
+4. Redéploie, ouvre le domaine défini dans `APP_URL`, puis clique sur **Se connecter avec 42**. Chaque visiteur utilise son propre compte 42 ; il n’a pas besoin de sa propre clé API.
+
+Les identifiants 42 ne doivent jamais avoir le préfixe `NEXT_PUBLIC_`. Ne les mets pas dans Git. Vercel doit être accessible aux visiteurs (vérifie Deployment Protection si nécessaire). Pour un autre domaine ou une Preview, configure son `APP_URL` et enregistre **exactement** son URL de callback dans l’application 42. Les cookies sont liés au domaine où la connexion commence : ouvre toujours l’URL configurée.
+
+## En local
+
+```bash
+npm ci
+cp .env.example .env.local
+# Renseigner les variables dans .env.local.
+# APP_URL=http://localhost:3000
+npm run dev
+```
+
+Enregistre aussi `http://localhost:3000/api/auth/callback` dans l’application 42 pour les tests locaux. Sans configuration, la page s’affiche avec un message indiquant que la connexion n’est pas encore disponible.
+
+## Ce que l’API permet
+
+La [documentation officielle des locations](https://api.intra.42.fr/apidoc/2.0/locations/index.html) fournit `GET /v2/users/:user_id/locations`, avec `begin_at` et `end_at`, des filtres sur les connexions actives, des plages de dates et une pagination de 100 éléments maximum. L’identité vient de `/v2/me` après le [parcours OAuth 42](https://api.intra.42.fr/apidoc/guides/web_application_flow).
+
+- Toutes les pages sont récupérées. Si une page échoue, l’application affiche une erreur au lieu d’un total incomplet.
+- Les connexions terminées sont recherchées par date de **fin**, pour conserver celles commencées avant septembre. Les connexions en cours sont aussi incluses.
+- Les durées sont calculées à partir des timestamps, à la milliseconde, puis additionnées **avant** d’afficher le nombre de minutes complètes. Deux sessions de 40 secondes donnent 1 minute, pas zéro.
+- Les connexions qui traversent un mois sont réparties selon le fuseau choisi, changements d’heure compris. Les doublons et chevauchements sont fusionnés.
+- Le fuseau du navigateur est sélectionné initialement. Choisis celui du campus si tu voyages.
+- Les sessions actives sont comptées jusqu’à l’instant du calcul. **Actualiser** relance la récupération ; il n’y a pas de polling automatique.
+
+Il s’agit du temps enregistré par les postes 42, pas d’une mesure du travail effectué. L’exactitude dépend des données que 42 fournit. Les résultats ne prétendent pas reproduire d’éventuelles règles de présence propres au campus.
+
+L’API 42 documente une [limite par défaut de 2 requêtes/s et 1 200 requêtes/h par application](https://api.intra.42.fr/apidoc/guides/specification). Les appels sont espacés par instance serveur et les réponses 429 sont gérées. Plusieurs instances Vercel partagent néanmoins le quota 42 : à forte fréquentation, il faudra ajouter un cache partagé ou demander un quota supérieur.
+
+## Session et vérifications
+
+Les jetons sont chiffrés dans un cookie HttpOnly, Secure en HTTPS, SameSite=Lax. Le secret d’application reste sur le serveur. Le paramètre OAuth `state` est vérifié ; l’API ne lit que l’utilisateur de la session. Aucune réponse personnelle n’est mise en cache. À l’expiration du jeton 42 (sans renouvellement automatique), l’utilisateur se reconnecte. La déconnexion efface la session locale.
+
+```bash
+npm test
+npm run typecheck
+npm run build
+# Avec Google Chrome installé (utilise une API simulée) :
+npm run test:browser
+```
+
+Les tests couvrent les limites de mois, changements d’heure, secondes cumulées, sessions en cours, chevauchements, pagination, erreurs de quota, chiffrement, OAuth et isolation entre utilisateurs. Les tests navigateur vérifient également le rendu mobile et le vrai formulaire de déconnexion. Les tests d’intégration utilisent une API simulée : une connexion avec de vraies clés 42 est nécessaire pour valider l’accès réel.
