@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookieOptions, getConfig, privateHeaders, SESSION_COOKIE, STATE_COOKIE } from "@/lib/config";
-import { exchangeCode, FortyTwoApiError, FortyTwoClient } from "@/lib/forty-two";
+import { exchangeCode, FortyTwoApiError, FortyTwoClient, FortyTwoTokenExpiryError } from "@/lib/forty-two";
 import { createSession, validOAuthState } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -29,14 +29,16 @@ export async function GET(request: NextRequest) {
     stage = "profile";
     const user = await new FortyTwoClient(token.accessToken).getMe();
     stage = "session";
+    const maxAge = token.expiresAt - Math.floor(Date.now() / 1000);
+    if (maxAge <= 0) throw new FortyTwoTokenExpiryError();
     const session = await createSession({ userId: user.id, login: user.login, ...token }, config.sessionSecret);
     const response = redirect();
-    response.cookies.set(SESSION_COOKIE, session, { ...cookieOptions(config.secure),
-      maxAge: Math.max(0, token.expiresAt - Math.floor(Date.now() / 1000)) });
+    response.cookies.set(SESSION_COOKIE, session, { ...cookieOptions(config.secure), maxAge });
+    console.info("[42 OAuth] Session created", { validForSeconds: maxAge, cookieBytes: Buffer.byteLength(session) });
     return response;
   } catch (cause) {
     const apiError = cause instanceof FortyTwoApiError ? cause : undefined;
-    const kind = apiError ? "api" : cause instanceof Error && ["TimeoutError", "AbortError"].includes(cause.name)
+    const kind = cause instanceof FortyTwoTokenExpiryError ? "token_expired" : apiError ? "api" : cause instanceof Error && ["TimeoutError", "AbortError"].includes(cause.name)
       ? "timeout" : cause instanceof SyntaxError ? "invalid_json" : "internal";
     // Log only controlled classifications. Do not log the error object/message,
     // request URL, provider body, authorization code, token or secret.
@@ -45,6 +47,7 @@ export async function GET(request: NextRequest) {
       upstream: apiError?.upstream,
       elapsedMs: Date.now() - startedAt,
     });
+    if (cause instanceof FortyTwoTokenExpiryError) return redirect("oauth_expired");
     if (apiError?.upstream?.cloudflareChallenge) return redirect("oauth_blocked");
     if (apiError?.providerCode === "invalid_client" || apiError?.providerCode === "unauthorized_client") return redirect("oauth_credentials");
     if (apiError?.providerCode === "invalid_grant") return redirect("oauth_expired");

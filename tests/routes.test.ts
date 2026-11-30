@@ -68,6 +68,90 @@ test("real route handlers complete OAuth, default to the signed-in user, and kee
   } finally { global.fetch = originalFetch; }
 });
 
+test("reconnecting with a nearly expired 42 token creates a usable renewed session", async () => {
+  const originalFetch = global.fetch;
+  const tokenGrants: string[] = [];
+  let profileAuthorization: string | null = null;
+  global.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/oauth/token") {
+      const body = new URLSearchParams(String(init?.body));
+      const grant = body.get("grant_type")!;
+      tokenGrants.push(grant);
+      if (grant === "authorization_code") return Response.json({
+        access_token: "nearly-expired-token", token_type: "bearer", expires_in: 20,
+        refresh_token: "private-renewal-token", scope: "public", created_at: Math.floor(Date.now() / 1000) - 7180,
+      });
+      assert.equal(grant, "refresh_token");
+      assert.equal(body.get("refresh_token"), "private-renewal-token");
+      assert.equal(body.get("client_secret"), "test-client-secret");
+      return Response.json({ access_token: "renewed-private-token", token_type: "bearer", expires_in: 7200,
+        refresh_token: "rotated-private-renewal-token", scope: "public", created_at: Math.floor(Date.now() / 1000) });
+    }
+    profileAuthorization = new Headers(init?.headers).get("authorization");
+    return Response.json({ id: 42, login: "testuser" });
+  };
+  try {
+    const response = await callback(new NextRequest("https://logtime.example.com/api/auth/callback?state=expected&code=test-code", {
+      headers: { cookie: `${STATE_COOKIE}=expected` },
+    }));
+    const stored = response.cookies.get(SESSION_COOKIE);
+    assert.ok(stored?.value, "a successful reconnection must set a session cookie");
+    const session = await readSession(stored.value, process.env.SESSION_SECRET!);
+    assert.ok(session, "the session must still be valid when the browser returns home");
+    assert.equal(session.accessToken, "renewed-private-token");
+    assert.equal(profileAuthorization, "Bearer renewed-private-token");
+    assert.ok(stored.maxAge! > 7000);
+    assert.equal(response.headers.get("location"), "https://logtime.example.com/");
+    assert.deepEqual(tokenGrants, ["authorization_code", "refresh_token"]);
+    assert.equal(stored.value.includes("private-renewal-token"), false);
+  } finally { global.fetch = originalFetch; }
+});
+
+for (const scenario of ["missing_refresh", "rejected_refresh", "expiring_refresh"] as const) {
+  test(`shows a recoverable error instead of a silent login loop for ${scenario}`, async t => {
+    const logs: unknown[][] = [];
+    t.mock.method(console, "error", (...args: unknown[]) => { logs.push(args); });
+    let requests = 0;
+    t.mock.method(global, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests++;
+      assert.ok(requests <= 2, "refresh must not retry indefinitely");
+      assert.equal(new URL(String(input)).pathname, "/oauth/token");
+      const grant = new URLSearchParams(String(init?.body)).get("grant_type");
+      if (grant === "refresh_token" && scenario === "rejected_refresh") {
+        return Response.json({ error: "invalid_grant", error_description: "private-provider-message" }, { status: 401 });
+      }
+      return Response.json({ access_token: "private-expiring-token", expires_in: 20,
+        ...(scenario === "missing_refresh" ? {} : { refresh_token: "private-refresh-token" }) });
+    });
+    const response = await callback(new NextRequest("https://logtime.example.com/api/auth/callback?state=expected&code=private-code", {
+      headers: { cookie: `${STATE_COOKIE}=expected` },
+    }));
+    assert.equal(new URL(response.headers.get("location")!).searchParams.get("error"), "oauth_expired");
+    assert.equal(response.cookies.get(SESSION_COOKIE), undefined);
+    assert.equal(requests, scenario === "missing_refresh" ? 1 : 2);
+    for (const secret of ["private-expiring-token", "private-refresh-token", "private-provider-message", "private-code"]) {
+      assert.equal(JSON.stringify(logs).includes(secret), false);
+    }
+  });
+}
+
+test("does not issue a dead cookie when the access token expires while loading the profile", async t => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(console, "error", () => {});
+  t.mock.method(global, "fetch", async (input: RequestInfo | URL) => {
+    if (String(input).endsWith("/oauth/token")) return Response.json({ access_token: "private-token", expires_in: 7200 });
+    now += 7200_000;
+    return Response.json({ id: 42, login: "testuser" });
+  });
+  const response = await callback(new NextRequest("https://logtime.example.com/api/auth/callback?state=expected&code=test-code", {
+    headers: { cookie: `${STATE_COOKIE}=expected` },
+  }));
+  assert.equal(new URL(response.headers.get("location")!).searchParams.get("error"), "oauth_expired");
+  assert.equal(response.cookies.get(SESSION_COOKIE), undefined);
+});
+
 test("logtime requires authentication and validates the timezone", async () => {
   const unauthorized = await logtime(new NextRequest("https://logtime.example.com/api/logtime?timezone=UTC"));
   assert.equal(unauthorized.status, 401);

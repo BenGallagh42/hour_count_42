@@ -110,12 +110,18 @@ export class FortyTwoClient {
   }
 }
 
-export async function exchangeCode(code: string, config: { clientId: string; clientSecret: string; callbackUrl: string }) {
+export class FortyTwoTokenExpiryError extends Error {
+  constructor() { super("42 returned an access token too close to expiration"); }
+}
+
+type OAuthConfig = { clientId: string; clientSecret: string; callbackUrl: string };
+type OAuthToken = { access_token: string; expires_in: number; refresh_token?: string };
+
+async function requestToken(parameters: Record<string, string>, config: OAuthConfig): Promise<OAuthToken> {
   const response = await fetch(`${ORIGIN}/oauth/token`, {
     method: "POST", cache: "no-store", signal: AbortSignal.timeout(10_000),
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-    body: new URLSearchParams({ grant_type: "authorization_code", client_id: config.clientId,
-      client_secret: config.clientSecret, code, redirect_uri: config.callbackUrl }),
+    body: new URLSearchParams({ ...parameters, client_id: config.clientId, client_secret: config.clientSecret }),
   });
   if (!response.ok) {
     const contentType = response.headers.get("content-type") ?? "";
@@ -133,7 +139,21 @@ export async function exchangeCode(code: string, config: { clientId: string; cli
     throw new FortyTwoApiError(response.status, undefined, providerCode, upstream);
   }
   const data = await response.json();
-  if (typeof data.access_token !== "string" || !data.access_token ||
-    typeof data.expires_in !== "number" || data.expires_in <= 0) throw new FortyTwoApiError(502);
-  return { accessToken: data.access_token as string, expiresAt: Math.floor(Date.now() / 1000) + Math.floor(data.expires_in) - 30 };
+  if (typeof data?.access_token !== "string" || !data.access_token ||
+    typeof data.expires_in !== "number" || !Number.isFinite(data.expires_in) || data.expires_in <= 0) throw new FortyTwoApiError(502);
+  return data;
+}
+
+export async function exchangeCode(code: string, config: OAuthConfig) {
+  let data = await requestToken({ grant_type: "authorization_code", code, redirect_uri: config.callbackUrl }, config);
+  // A new authorization can return a reused token with only seconds remaining.
+  // Leave time for the profile request and the session's 30-second safety margin.
+  if (data.expires_in <= 120) {
+    if (typeof data.refresh_token !== "string" || !data.refresh_token) throw new FortyTwoTokenExpiryError();
+    console.info("[42 OAuth] Renewing expiring access token", { remainingSeconds: data.expires_in });
+    data = await requestToken({ grant_type: "refresh_token", refresh_token: data.refresh_token }, config);
+  }
+  // Refresh at most once. Never turn another short-lived token into a dead cookie.
+  if (data.expires_in <= 120) throw new FortyTwoTokenExpiryError();
+  return { accessToken: data.access_token, expiresAt: Math.floor(Date.now() / 1000) + Math.floor(data.expires_in) - 30 };
 }

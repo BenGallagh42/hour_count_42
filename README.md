@@ -60,7 +60,9 @@ L’API 42 documente une [limite par défaut de 2 requêtes/s et 1 200 requêtes
 
 ## Session et vérifications
 
-Les jetons sont chiffrés dans un cookie HttpOnly, Secure en HTTPS, SameSite=Lax. Le secret d’application reste sur le serveur. Le paramètre OAuth `state` est vérifié. L’API exige une session valide pour consulter son propre logtime ou rechercher un autre login ; chaque lecture utilise le jeton du visiteur et respecte les permissions renvoyées par 42. Les réponses ne contiennent que l’identité minimale et les durées agrégées, sans coordonnées, postes ni historique détaillé. Aucune réponse personnelle n’est mise en cache. À l’expiration du jeton 42 (sans renouvellement automatique), l’utilisateur se reconnecte. La déconnexion efface la session locale.
+Les jetons sont chiffrés dans un cookie HttpOnly, Secure en HTTPS, SameSite=Lax. Le secret d’application reste sur le serveur. Le paramètre OAuth `state` est vérifié. L’API exige une session valide pour consulter son propre logtime ou rechercher un autre login ; chaque lecture utilise le jeton du visiteur et respecte les permissions renvoyées par 42. Les réponses ne contiennent que l’identité minimale et les durées agrégées, sans coordonnées, postes ni historique détaillé. Aucune réponse personnelle n’est mise en cache. À l’expiration d’une session, l’utilisateur se reconnecte. La déconnexion efface la session locale.
+
+Lors d’une reconnexion, un jeton 42 ayant au plus deux minutes de validité est renouvelé une seule fois avec le `refresh_token` fourni. Ce renouvellement se fait avant de créer la session, pour éviter qu’une marge de sécurité de 30 secondes transforme un accès presque expiré en cookie immédiatement supprimé. Si le renouvellement manque, échoue ou donne encore un jeton trop court, une erreur explicite remplace le retour silencieux à l’accueil. Le refresh token n’est ni conservé dans la session ni envoyé au navigateur. Les logs de connexion contiennent uniquement des classifications, durées et tailles, sans jetons ni secrets.
 
 ```bash
 npm test
@@ -70,4 +72,4 @@ npm run build
 npm run test:browser
 ```
 
-Les tests couvrent les limites de mois, changements d’heure, secondes cumulées, sessions en cours, chevauchements, pagination, erreurs de quota, chiffrement, OAuth et isolation entre utilisateurs. Les tests navigateur vérifient également le rendu mobile et le vrai formulaire de déconnexion. Les tests d’intégration utilisent une API simulée : une connexion avec de vraies clés 42 est nécessaire pour valider l’accès réel.
+Les tests couvrent les limites de mois, changements d’heure, secondes cumulées, sessions en cours, chevauchements, pagination, erreurs de quota, chiffrement, OAuth et isolation entre utilisateurs. Les tests navigateur vérifient également le rendu mobile, le vrai formulaire de déconnexion et le parcours login → callback → cookie → tableau de bord, y compris avec un jeton presque expiré. Playwright charge une simulation de 42 uniquement dans son serveur local de test ; elle n’est pas activée en production. Une connexion avec de vraies clés 42 est nécessaire pour valider l’accès réel.
