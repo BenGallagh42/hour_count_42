@@ -12,6 +12,7 @@ const authErrors: Record<string, string> = {
   oauth_token: "Impossible de finaliser l’autorisation auprès de 42. Réessaie dans un instant.",
   oauth_profile: "L’autorisation 42 a réussi, mais ton profil n’a pas pu être récupéré. Réessaie dans un instant.",
   oauth_session: "Ton profil 42 a été récupéré, mais la session n’a pas pu être créée. Réessaie dans un instant.",
+  oauth_blocked: "La protection de l’API 42 bloque la connexion depuis le serveur du site. L’administrateur doit faire vérifier cet accès auprès de 42.",
 };
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {

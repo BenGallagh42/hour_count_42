@@ -42,8 +42,10 @@ export async function GET(request: NextRequest) {
     // request URL, provider body, authorization code, token or secret.
     console.error("[42 OAuth] Authentication failed", {
       stage, kind, status: apiError?.status, providerCode: apiError?.providerCode,
+      upstream: apiError?.upstream,
       elapsedMs: Date.now() - startedAt,
     });
+    if (apiError?.upstream?.cloudflareChallenge) return redirect("oauth_blocked");
     if (apiError?.providerCode === "invalid_client" || apiError?.providerCode === "unauthorized_client") return redirect("oauth_credentials");
     if (apiError?.providerCode === "invalid_grant") return redirect("oauth_expired");
     return redirect(stage === "token_exchange" ? "oauth_token" : stage === "profile" ? "oauth_profile" : "oauth_session");

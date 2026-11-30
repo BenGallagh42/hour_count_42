@@ -121,3 +121,20 @@ test("distinguishes a profile failure from a token failure and omits the token f
     assert.equal(diagnostic.includes("secret-token-never-log"), false);
   } finally { global.fetch = originalFetch; console.error = originalError; }
 });
+
+test("identifies an upstream browser challenge without logging its HTML", async () => {
+  const originalFetch = global.fetch;
+  const originalError = console.error;
+  const logs: unknown[][] = [];
+  console.error = (...args: unknown[]) => { logs.push(args); };
+  global.fetch = async () => new Response("<html>private-challenge-body</html>", { status: 403,
+    headers: { "content-type": "text/html", server: "cloudflare", "cf-mitigated": "challenge" } });
+  try {
+    const response = await callback(new NextRequest("https://logtime.example.com/api/auth/callback?state=expected&code=test-code", {
+      headers: { cookie: `${STATE_COOKIE}=expected` },
+    }));
+    assert.equal(new URL(response.headers.get("location")!).searchParams.get("error"), "oauth_blocked");
+    assert.match(JSON.stringify(logs), /cloudflareChallenge/);
+    assert.equal(JSON.stringify(logs).includes("private-challenge-body"), false);
+  } finally { global.fetch = originalFetch; console.error = originalError; }
+});
