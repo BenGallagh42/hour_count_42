@@ -82,3 +82,42 @@ test("logout rejects cross-origin requests and expires the session on a same-ori
   assert.equal(response.cookies.get(SESSION_COOKIE)?.value, "");
   assert.match(response.headers.get("set-cookie")!, /Max-Age=0/);
 });
+
+test("reports rejected OAuth credentials without logging provider descriptions or secrets", async () => {
+  const originalFetch = global.fetch;
+  const originalError = console.error;
+  const logs: unknown[][] = [];
+  console.error = (...args: unknown[]) => { logs.push(args); };
+  global.fetch = async () => Response.json({ error: "invalid_client", error_description: "sensitive-provider-detail" }, { status: 401 });
+  try {
+    const response = await callback(new NextRequest("https://logtime.example.com/api/auth/callback?state=expected&code=private-authorization-code", {
+      headers: { cookie: `${STATE_COOKIE}=expected` },
+    }));
+    assert.equal(new URL(response.headers.get("location")!).searchParams.get("error"), "oauth_credentials");
+    const diagnostic = JSON.stringify(logs);
+    assert.match(diagnostic, /token_exchange/);
+    assert.match(diagnostic, /invalid_client/);
+    assert.match(diagnostic, /401/);
+    for (const secret of ["sensitive-provider-detail", "private-authorization-code", "test-client-secret"]) assert.equal(diagnostic.includes(secret), false);
+  } finally { global.fetch = originalFetch; console.error = originalError; }
+});
+
+test("distinguishes a profile failure from a token failure and omits the token from diagnostics", async () => {
+  const originalFetch = global.fetch;
+  const originalError = console.error;
+  const logs: unknown[][] = [];
+  console.error = (...args: unknown[]) => { logs.push(args); };
+  global.fetch = async input => String(input).endsWith("/oauth/token")
+    ? Response.json({ access_token: "secret-token-never-log", expires_in: 7200 })
+    : Response.json({ error: "forbidden" }, { status: 403 });
+  try {
+    const response = await callback(new NextRequest("https://logtime.example.com/api/auth/callback?state=expected&code=test-code", {
+      headers: { cookie: `${STATE_COOKIE}=expected` },
+    }));
+    assert.equal(new URL(response.headers.get("location")!).searchParams.get("error"), "oauth_profile");
+    const diagnostic = JSON.stringify(logs);
+    assert.match(diagnostic, /profile/);
+    assert.match(diagnostic, /403/);
+    assert.equal(diagnostic.includes("secret-token-never-log"), false);
+  } finally { global.fetch = originalFetch; console.error = originalError; }
+});

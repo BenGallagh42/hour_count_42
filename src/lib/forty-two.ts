@@ -8,7 +8,7 @@ const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 let nextRequestAt = 0;
 
 export class FortyTwoApiError extends Error {
-  constructor(public status: number, public retryAfter?: number) {
+  constructor(public status: number, public retryAfter?: number, public providerCode?: string) {
     super(`42 API request failed (${status})`);
   }
 }
@@ -100,7 +100,15 @@ export async function exchangeCode(code: string, config: { clientId: string; cli
     body: new URLSearchParams({ grant_type: "authorization_code", client_id: config.clientId,
       client_secret: config.clientSecret, code, redirect_uri: config.callbackUrl }),
   });
-  if (!response.ok) throw new FortyTwoApiError(response.status);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    // Only retain standard OAuth error names, never arbitrary descriptions that
+    // might echo an authorization code, application secret or access token.
+    const allowed = ["invalid_client", "invalid_grant", "invalid_request", "unauthorized_client",
+      "unsupported_grant_type", "invalid_scope", "server_error", "temporarily_unavailable"];
+    const providerCode = typeof body?.error === "string" && allowed.includes(body.error) ? body.error : undefined;
+    throw new FortyTwoApiError(response.status, undefined, providerCode);
+  }
   const data = await response.json();
   if (typeof data.access_token !== "string" || !data.access_token ||
     typeof data.expires_in !== "number" || data.expires_in <= 0) throw new FortyTwoApiError(502);

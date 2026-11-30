@@ -7,6 +7,11 @@ const authErrors: Record<string, string> = {
   state: "Cette demande de connexion a expiré. Tu peux réessayer.",
   denied: "La connexion a été annulée. Autorise l’accès pour voir tes heures.",
   oauth: "La connexion à 42 n’a pas abouti. Réessaie dans un instant.",
+  oauth_credentials: "42 refuse les identifiants de l’application. Son UID et son Secret doivent être vérifiés dans la configuration du site.",
+  oauth_expired: "L’autorisation 42 a expiré ou a déjà été utilisée. Relance la connexion depuis le bouton ci-dessous.",
+  oauth_token: "Impossible de finaliser l’autorisation auprès de 42. Réessaie dans un instant.",
+  oauth_profile: "L’autorisation 42 a réussi, mais ton profil n’a pas pu être récupéré. Réessaie dans un instant.",
+  oauth_session: "Ton profil 42 a été récupéré, mais la session n’a pas pu être créée. Réessaie dans un instant.",
 };
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {

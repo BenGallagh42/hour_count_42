@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookieOptions, getConfig, privateHeaders, SESSION_COOKIE, STATE_COOKIE } from "@/lib/config";
-import { exchangeCode, FortyTwoClient } from "@/lib/forty-two";
+import { exchangeCode, FortyTwoApiError, FortyTwoClient } from "@/lib/forty-two";
 import { createSession, validOAuthState } from "@/lib/session";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   let config: ReturnType<typeof getConfig>;
@@ -21,16 +22,30 @@ export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.has("error")) return redirect("denied");
   const code = request.nextUrl.searchParams.get("code");
   if (!code) return redirect("oauth");
+  let stage = "token_exchange";
+  const startedAt = Date.now();
   try {
     const token = await exchangeCode(code, config);
+    stage = "profile";
     const user = await new FortyTwoClient(token.accessToken).getMe();
+    stage = "session";
     const session = await createSession({ userId: user.id, login: user.login, ...token }, config.sessionSecret);
     const response = redirect();
     response.cookies.set(SESSION_COOKIE, session, { ...cookieOptions(config.secure),
       maxAge: Math.max(0, token.expiresAt - Math.floor(Date.now() / 1000)) });
     return response;
-  } catch {
-    // Never put the authorization code, token or provider response in logs/URLs.
-    return redirect("oauth");
+  } catch (cause) {
+    const apiError = cause instanceof FortyTwoApiError ? cause : undefined;
+    const kind = apiError ? "api" : cause instanceof Error && ["TimeoutError", "AbortError"].includes(cause.name)
+      ? "timeout" : cause instanceof SyntaxError ? "invalid_json" : "internal";
+    // Log only controlled classifications. Do not log the error object/message,
+    // request URL, provider body, authorization code, token or secret.
+    console.error("[42 OAuth] Authentication failed", {
+      stage, kind, status: apiError?.status, providerCode: apiError?.providerCode,
+      elapsedMs: Date.now() - startedAt,
+    });
+    if (apiError?.providerCode === "invalid_client" || apiError?.providerCode === "unauthorized_client") return redirect("oauth_credentials");
+    if (apiError?.providerCode === "invalid_grant") return redirect("oauth_expired");
+    return redirect(stage === "token_exchange" ? "oauth_token" : stage === "profile" ? "oauth_profile" : "oauth_session");
   }
 }
