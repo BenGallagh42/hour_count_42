@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Logtime } from "@/lib/logtime";
+import { normalizeLogin, type LogtimeResult } from "@/lib/user-search";
 import { intlLocales, messages, type ApiErrorCode, type Locale } from "@/lib/i18n";
 import { currentMonth, isValidStartMonth, MIN_MONTH, START_MONTH } from "@/lib/period";
 
@@ -9,10 +9,14 @@ const monthLabel = (month: string, locale: Locale) => new Intl.DateTimeFormat(in
 
 export default function Dashboard({ login, locale }: { login: string; locale: Locale }) {
   const t = messages[locale];
+  const [targetLogin, setTargetLogin] = useState(login);
+  const [searchInput, setSearchInput] = useState("");
+  const [searchError, setSearchError] = useState(false);
+  const isOwnLogtime = targetLogin === login;
   const [timeZone, setTimeZone] = useState("");
   const [zones, setZones] = useState<string[]>([]);
   const [startMonth, setStartMonth] = useState(START_MONTH);
-  const [data, setData] = useState<Logtime | null>(null);
+  const [data, setData] = useState<LogtimeResult | null>(null);
   const [error, setError] = useState<ApiErrorCode | null>(null);
   const [expired, setExpired] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -42,6 +46,7 @@ export default function Dashboard({ login, locale }: { login: string; locale: Lo
     const controller = new AbortController();
     setLoading(true); setError(null); setExpired(false); setData(null);
     const query = new URLSearchParams({ timezone: timeZone, start: startMonth });
+    if (targetLogin !== login) query.set("login", targetLogin);
     fetch(`/api/logtime?${query}`, { signal: controller.signal, cache: "no-store" })
       .then(async response => {
         const result = await response.json();
@@ -49,12 +54,29 @@ export default function Dashboard({ login, locale }: { login: string; locale: Lo
         if (!response.ok) {
           setExpired(response.status === 401);
           setError(typeof result.code === "string" && Object.hasOwn(messages.en.apiErrors, result.code) ? result.code as ApiErrorCode : "load");
-        } else setData(result);
+        } else if (result.user?.login === targetLogin) setData(result);
+        else setError("load");
       })
       .catch(() => { if (!controller.signal.aborted) setError("load"); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [timeZone, startMonth, refresh]);
+  }, [timeZone, startMonth, targetLogin, login, refresh]);
+
+  function searchUser() {
+    const normalized = normalizeLogin(searchInput);
+    if (!normalized) { setSearchError(true); return; }
+    setSearchError(false);
+    setSearchInput(normalized);
+    setData(null); setError(null); setLoading(true);
+    setTargetLogin(normalized);
+    setRefresh(n => n + 1);
+  }
+
+  function showOwnLogtime() {
+    setSearchInput(""); setSearchError(false);
+    setData(null); setError(null); setLoading(true);
+    setTargetLogin(login);
+  }
 
   function changeStartMonth(value: string) {
     const selected = value > latestMonth ? latestMonth : value;
@@ -71,7 +93,16 @@ export default function Dashboard({ login, locale }: { login: string; locale: Lo
 
   return (
     <section className="dashboard">
-      <div className="dashboard-heading"><div><p className="account">@{login}</p><h1>{t.dashboard}</h1><p className="subtitle">{t.since}</p></div><button className="secondary-button" disabled={loading} onClick={() => setRefresh(n => n + 1)}>{t.refresh}</button></div>
+      <div className="dashboard-heading"><div><p className="account">@{targetLogin}</p><h1>{isOwnLogtime ? t.dashboard : t.otherDashboard}</h1><p className="subtitle">{t.since}</p></div><button className="secondary-button" disabled={loading} onClick={() => setRefresh(n => n + 1)}>{t.refresh}</button></div>
+      <form className="user-search" onSubmit={event => { event.preventDefault(); searchUser(); }}>
+        <label htmlFor="user-login">{t.searchLabel}</label>
+        <div className="search-controls"><input id="user-login" type="text" value={searchInput} onChange={event => { setSearchInput(event.target.value); setSearchError(false); }}
+          placeholder="login42" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={65} required
+          aria-invalid={searchError} aria-describedby={searchError ? "search-error" : "search-hint"} />
+          <button className="secondary-button" type="submit" disabled={!timeZone || !searchInput.trim()}>{t.search}</button></div>
+        {searchError ? <p id="search-error" className="search-error" role="alert">{t.apiErrors.login}</p> : <p id="search-hint">{t.searchHint}</p>}
+        {!isOwnLogtime && <div className="search-account"><p>{t.signedInAs} @{login}</p><button className="text-button" type="button" onClick={showOwnLogtime}>{t.myLogtime}</button></div>}
+      </form>
       <fieldset className="period-field" disabled={!timeZone} aria-describedby="period-hint">
         <legend>{t.startPeriod}</legend>
         <div className="period-selects">
@@ -85,7 +116,7 @@ export default function Dashboard({ login, locale }: { login: string; locale: Lo
       <div className="timezone-field"><label htmlFor="timezone">{t.timezone}</label><select id="timezone" value={timeZone} onChange={event => changeTimeZone(event.target.value)} disabled={!timeZone}>{!timeZone && <option>{t.loading}</option>}{zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}</select></div>
       {loading && <div className="loading-panel" role="status"><span className="spinner" aria-hidden="true" />{t.fetching}</div>}
       {error && <div className="notice" role="alert"><p>{t.apiErrors[error]}</p>{expired ? <a className="primary-button" href="/api/auth/login">{t.reconnect}</a> : <button className="secondary-button" onClick={() => setRefresh(n => n + 1)}>{t.retry}</button>}</div>}
-      {data && data.startMonth === startMonth && data.timeZone === timeZone && <>
+      {data && data.user.login === targetLogin && data.startMonth === startMonth && data.timeZone === timeZone && <>
         <section className="total-card" aria-label={t.total}>
           <div><h2>{t.total}</h2><p>{monthLabel(data.startMonth, locale)} → {t.today}</p></div>
           <p className="duration total-duration">{Math.floor(data.totalMinutes / 60)}<span> h </span>{String(data.totalMinutes % 60).padStart(2, "0")}<span> min</span></p>

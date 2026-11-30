@@ -81,3 +81,17 @@ test("rejects malformed data and unauthorized responses", async () => {
   const denied = new FortyTwoClient("token", { sleep: async () => {}, fetch: async () => Response.json({}, { status: 401 }) });
   await assert.rejects(denied.getMe(), (error: unknown) => error instanceof FortyTwoApiError && error.status === 401);
 });
+
+test("resolves an exact login and returns only the public identity needed by the dashboard", async () => {
+  const client = new FortyTwoClient("viewer-token", { sleep: async () => {}, fetch: async (input, init) => {
+    assert.equal(String(input), "https://api.intra.42.fr/v2/users/other-user");
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer viewer-token");
+    return Response.json({ id: 88, login: "other-user", email: "private@example.com", phone: "private" });
+  } });
+  assert.deepEqual(await client.getUser("other-user"), { id: 88, login: "other-user" });
+});
+
+test("never substitutes another identity when the provider resolves a different login", async () => {
+  const client = new FortyTwoClient("token", { sleep: async () => {}, fetch: async () => Response.json({ id: 123, login: "someone-else" }) });
+  await assert.rejects(client.getUser("123"), (error: unknown) => error instanceof FortyTwoApiError && error.status === 404);
+});

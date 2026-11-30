@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { Location } from "./logtime";
+import { normalizeLogin } from "./user-search";
 
 const ORIGIN = "https://api.intra.42.fr";
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -53,12 +54,26 @@ export class FortyTwoClient {
     throw new FortyTwoApiError(429);
   }
 
-  async getMe(): Promise<{ id: number; login: string }> {
-    const data = await (await this.request("/v2/me")).json();
+  private async user(path: string): Promise<{ id: number; login: string }> {
+    const data = await (await this.request(path)).json();
     if (!Number.isSafeInteger(data?.id) || data.id <= 0 || typeof data.login !== "string" || !data.login) {
       throw new FortyTwoApiError(502);
     }
     return { id: data.id, login: data.login };
+  }
+
+  async getMe(): Promise<{ id: number; login: string }> {
+    return this.user("/v2/me");
+  }
+
+  async getUser(login: string): Promise<{ id: number; login: string }> {
+    const normalized = normalizeLogin(login);
+    if (!normalized) throw new FortyTwoApiError(400);
+    const user = await this.user(`/v2/users/${encodeURIComponent(normalized)}`);
+    // Numeric paths may be interpreted by 42 as an ID. Never show a different
+    // person's history when the caller asked for an exact login.
+    if (user.login !== normalized) throw new FortyTwoApiError(404);
+    return user;
   }
 
   private async locations(userId: number, filters: Record<string, string>): Promise<Location[]> {

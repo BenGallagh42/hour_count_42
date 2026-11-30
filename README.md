@@ -6,6 +6,8 @@ L’interface est en anglais par défaut. Le bouton **EN / FR** traduit égaleme
 
 Le mois et l’année de départ se choisissent dans le tableau de bord. Le calcul commence au **1er du mois**, dans le fuseau sélectionné, et s’arrête à l’instant de la récupération. Le choix est mémorisé dans le navigateur. Les dates futures sont refusées ; le sélecteur accepte les années à partir de 1970, sans garantir que l’API 42 conserve tout cet historique.
 
+Après connexion, le champ de recherche accepte le **login 42 exact** d’un autre utilisateur (avec ou sans `@`). Le total et le détail mensuel utilisent la période et le fuseau déjà choisis. **Mon logtime / My logtime** revient au compte connecté. Les recherches partent à la validation du formulaire ; les logins recherchés ne sont pas mémorisés après rechargement. Les erreurs d’utilisateur introuvable ou d’accès refusé sont affichées explicitement.
+
 ## Configuration sur Vercel
 
 1. Importe ce dépôt GitHub dans Vercel. Le framework **Next.js** est détecté automatiquement ; conserve les commandes par défaut. Utilise Node.js **22 ou 24**.
@@ -58,7 +60,7 @@ L’API 42 documente une [limite par défaut de 2 requêtes/s et 1 200 requêtes
 
 ## Session et vérifications
 
-Les jetons sont chiffrés dans un cookie HttpOnly, Secure en HTTPS, SameSite=Lax. Le secret d’application reste sur le serveur. Le paramètre OAuth `state` est vérifié ; l’API ne lit que l’utilisateur de la session. Aucune réponse personnelle n’est mise en cache. À l’expiration du jeton 42 (sans renouvellement automatique), l’utilisateur se reconnecte. La déconnexion efface la session locale.
+Les jetons sont chiffrés dans un cookie HttpOnly, Secure en HTTPS, SameSite=Lax. Le secret d’application reste sur le serveur. Le paramètre OAuth `state` est vérifié. L’API exige une session valide pour consulter son propre logtime ou rechercher un autre login ; chaque lecture utilise le jeton du visiteur et respecte les permissions renvoyées par 42. Les réponses ne contiennent que l’identité minimale et les durées agrégées, sans coordonnées, postes ni historique détaillé. Aucune réponse personnelle n’est mise en cache. À l’expiration du jeton 42 (sans renouvellement automatique), l’utilisateur se reconnecte. La déconnexion efface la session locale.
 
 ```bash
 npm test

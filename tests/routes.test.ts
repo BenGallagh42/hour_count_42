@@ -32,7 +32,7 @@ test("callback rejects mismatched state before exchanging an authorization code"
   assert.equal(response.cookies.get(SESSION_COOKIE), undefined);
 });
 
-test("real route handlers complete OAuth, restrict data to the signed-in user, and keep tokens private", async () => {
+test("real route handlers complete OAuth, default to the signed-in user, and keep tokens private", async () => {
   const originalFetch = global.fetch;
   let requestedUser = "";
   global.fetch = async (input, init) => {
@@ -64,6 +64,7 @@ test("real route handlers complete OAuth, restrict data to the signed-in user, a
     const body = await totals.text();
     assert.equal(body.includes("secret-user-token"), false);
     assert.equal(JSON.parse(body).months[0].minutes, 90);
+    assert.deepEqual(JSON.parse(body).user, { id: 42, login: "testuser" });
   } finally { global.fetch = originalFetch; }
 });
 
@@ -104,6 +105,67 @@ test("passes the selected month boundary to 42 and rejects invalid periods befor
     assert.equal(result.startMonth, "2026-07");
     assert.equal(result.totalMinutes, 15);
     assert.equal(calls.find(url => url.searchParams.has("range[end_at]"))?.searchParams.get("range[end_at]")?.split(",")[0], "2026-06-30T17:00:00.000Z");
+  } finally { global.fetch = originalFetch; }
+});
+
+test("search resolves a login with the viewer's token and calculates only that user's locations", async () => {
+  const cookie = await createSession({ userId: 42, login: "testuser", accessToken: "viewer-private-token", expiresAt: Math.floor(Date.now() / 1000) + 1000 }, process.env.SESSION_SECRET!);
+  const originalFetch = global.fetch;
+  const paths: string[] = [];
+  global.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    paths.push(url.pathname);
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer viewer-private-token");
+    if (url.pathname === "/v2/users/other-user") return Response.json({ id: 88, login: "other-user", email: "never-return@example.com" });
+    assert.equal(url.pathname, "/v2/users/88/locations");
+    return Response.json(url.searchParams.has("filter[active]") ? [] : [
+      { id: 1, begin_at: "2026-09-01T10:00:00Z", end_at: "2026-09-01T11:30:00Z" },
+    ]);
+  };
+  try {
+    const query = new URLSearchParams({ timezone: "UTC", start: "2026-09", login: " @Other-User " });
+    const response = await logtime(new NextRequest(`https://logtime.example.com/api/logtime?${query}`, { headers: { cookie: `${SESSION_COOKIE}=${cookie}` } }));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.user, { id: 88, login: "other-user" });
+    assert.equal(body.totalMinutes, 90);
+    assert.equal(paths.length, 3);
+    assert.match(response.headers.get("cache-control")!, /no-store/);
+    assert.equal(JSON.stringify(body).includes("viewer-private-token"), false);
+    assert.equal(JSON.stringify(body).includes("never-return@example.com"), false);
+  } finally { global.fetch = originalFetch; }
+});
+
+test("rejects anonymous or invalid login searches before calling 42", async () => {
+  const cookie = await createSession({ userId: 42, login: "testuser", accessToken: "token", expiresAt: Math.floor(Date.now() / 1000) + 1000 }, process.env.SESSION_SECRET!);
+  const originalFetch = global.fetch;
+  let requests = 0;
+  global.fetch = async () => { requests++; return Response.json([]); };
+  try {
+    const anonymous = await logtime(new NextRequest("https://logtime.example.com/api/logtime?login=other-user"));
+    assert.equal(anonymous.status, 401);
+    for (const login of ["", " ", "../me", "a/b", "@", "a?b", "a".repeat(65)]) {
+      const query = new URLSearchParams({ login });
+      const response = await logtime(new NextRequest(`https://logtime.example.com/api/logtime?${query}`, { headers: { cookie: `${SESSION_COOKIE}=${cookie}` } }));
+      assert.equal(response.status, 400, login);
+      assert.equal((await response.json()).code, "login");
+    }
+    assert.equal(requests, 0);
+  } finally { global.fetch = originalFetch; }
+});
+
+test("a missing or forbidden searched user returns an error instead of a total", async () => {
+  const cookie = await createSession({ userId: 42, login: "testuser", accessToken: "token", expiresAt: Math.floor(Date.now() / 1000) + 1000 }, process.env.SESSION_SECRET!);
+  const originalFetch = global.fetch;
+  try {
+    for (const [status, code] of [[404, "user_not_found"], [403, "forbidden"]] as const) {
+      global.fetch = async () => Response.json({}, { status });
+      const response = await logtime(new NextRequest("https://logtime.example.com/api/logtime?login=missing", { headers: { cookie: `${SESSION_COOKIE}=${cookie}` } }));
+      assert.equal(response.status, status);
+      const body = await response.json();
+      assert.equal(body.code, code);
+      assert.equal(body.totalMinutes, undefined);
+    }
   } finally { global.fetch = originalFetch; }
 });
 
