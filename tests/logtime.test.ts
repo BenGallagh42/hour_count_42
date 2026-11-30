@@ -104,3 +104,11 @@ test("a chosen current month includes the live session only up to the snapshot",
   assert.deepEqual(result.months.map(m => m.minutes), [60]);
   assert.equal(result.totalMinutes, 60);
 });
+
+test("resolves each calendar month independently when the starting month skips midnight", () => {
+  const result = calculateLogtime([
+    at("2017-11-01T03:00:00Z", "2017-11-01T04:00:00Z"),
+  ], { startMonth: "2017-10", now: new Date("2017-11-01T05:00:00Z"), timeZone: "America/Asuncion" });
+  assert.deepEqual(result.months.map(m => [m.month, m.minutes]), [["2017-10", 0], ["2017-11", 60]]);
+  assert.equal(result.totalMinutes, 60);
+});

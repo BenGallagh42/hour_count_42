@@ -33,4 +33,5 @@
 - [x] Implement helpers, calculator totals and validated API parameter; run `npm test`.
 - [x] Add month/year selectors, persisted preference, bilingual total card and date-independent landing copy; extend browser tests with July and current-month selections.
 - [x] Run `npm run build`, `npm run typecheck`, `npm test`, `npm run test:browser`; inspect mobile screenshots.
-- [ ] Review diff, commit, push, and verify the Vercel production deployment.
+- [x] Review diff and commit. Fresh review found a skipped-midnight month-boundary bug; a regression test reproduced it before the fix.
+- Release verification: push and confirm the Vercel production deployment.

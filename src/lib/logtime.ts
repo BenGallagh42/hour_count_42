@@ -49,14 +49,17 @@ export function calculateLogtime(
   }
 
   const months: MonthTotal[] = [];
-  let month = Temporal.Instant.fromEpochMilliseconds(start).toZonedDateTimeISO(timeZone);
+  let month = Temporal.PlainDate.from(`${startMonth}-01`);
   // <= intentionally includes a new month with zero minutes at exactly midnight.
-  while (month.epochMilliseconds <= end) {
+  while (month.toZonedDateTime(timeZone).epochMilliseconds <= end) {
+    const monthStart = month.toZonedDateTime(timeZone).epochMilliseconds;
+    // Resolve each first calendar day independently: a skipped midnight must
+    // not carry a 01:00 boundary into every subsequent month.
     const nextMonth = month.add({ months: 1 });
-    const monthEnd = Math.min(nextMonth.epochMilliseconds, end);
+    const monthEnd = Math.min(nextMonth.toZonedDateTime(timeZone).epochMilliseconds, end);
     let milliseconds = 0;
     for (const [from, until] of merged) {
-      milliseconds += Math.max(0, Math.min(until, monthEnd) - Math.max(from, month.epochMilliseconds));
+      milliseconds += Math.max(0, Math.min(until, monthEnd) - Math.max(from, monthStart));
     }
     months.push({
       month: `${month.year}-${String(month.month).padStart(2, "0")}`,
