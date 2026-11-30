@@ -1,8 +1,10 @@
 # 42 · Logtime
 
-Une page pour se connecter avec 42 et voir son temps de connexion **chaque mois depuis septembre 2026**, en heures et minutes. Next.js, déployable directement sur Vercel, sans base de données.
+Une page pour se connecter avec 42 et voir son temps de connexion **depuis le mois de son choix jusqu’à aujourd’hui**, avec un total et le détail mensuel en heures et minutes. Septembre 2026 est sélectionné par défaut. Next.js, déployable directement sur Vercel, sans base de données.
 
 L’interface est en anglais par défaut. Le bouton **EN / FR** traduit également les mois, dates et messages d’erreur ; le choix est conservé dans un cookie pendant un an, y compris après la déconnexion.
+
+Le mois et l’année de départ se choisissent dans le tableau de bord. Le calcul commence au **1er du mois**, dans le fuseau sélectionné, et s’arrête à l’instant de la récupération. Le choix est mémorisé dans le navigateur. Les dates futures sont refusées ; le sélecteur accepte les années à partir de 1970, sans garantir que l’API 42 conserve tout cet historique.
 
 ## Configuration sur Vercel
 
@@ -43,8 +45,9 @@ Enregistre aussi `http://localhost:3000/api/auth/callback` dans l’application 
 La [documentation officielle des locations](https://api.intra.42.fr/apidoc/2.0/locations/index.html) fournit `GET /v2/users/:user_id/locations`, avec `begin_at` et `end_at`, des filtres sur les connexions actives, des plages de dates et une pagination de 100 éléments maximum. L’identité vient de `/v2/me` après le [parcours OAuth 42](https://api.intra.42.fr/apidoc/guides/web_application_flow).
 
 - Toutes les pages sont récupérées. Si une page échoue, l’application affiche une erreur au lieu d’un total incomplet.
-- Les connexions terminées sont recherchées par date de **fin**, pour conserver celles commencées avant septembre. Les connexions en cours sont aussi incluses.
+- Les connexions terminées sont recherchées par date de **fin**, pour conserver celles commencées avant le mois choisi. Les connexions en cours sont aussi incluses.
 - Les durées sont calculées à partir des timestamps, à la milliseconde, puis additionnées **avant** d’afficher le nombre de minutes complètes. Deux sessions de 40 secondes donnent 1 minute, pas zéro.
+- Le total de la période est lui aussi arrondi après addition des durées exactes : il peut donc dépasser légèrement la somme des minutes mensuelles affichées.
 - Les connexions qui traversent un mois sont réparties selon le fuseau choisi, changements d’heure compris. Les doublons et chevauchements sont fusionnés.
 - Le fuseau du navigateur est sélectionné initialement. Choisis celui du campus si tu voyages.
 - Les sessions actives sont comptées jusqu’à l’instant du calcul. **Actualiser** relance la récupération ; il n’y a pas de polling automatique.

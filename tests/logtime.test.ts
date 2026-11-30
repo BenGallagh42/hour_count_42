@@ -73,3 +73,34 @@ test("fails explicitly on invalid timestamps or timezone rather than displaying 
   assert.throws(() => calculate([at("2026-09-02T12:00:00Z", "2026-09-01T12:00:00Z")]));
   assert.throws(() => calculate([], undefined, "not-a-timezone"));
 });
+
+test("counts from a chosen earlier month, clipping the first session in the selected time zone", () => {
+  const result = calculateLogtime([
+    at("2026-06-30T16:30:00Z", "2026-06-30T17:15:00Z"),
+    at("2026-07-31T16:45:00Z", "2026-07-31T17:30:00Z"),
+    at("2026-08-01T12:00:00Z", "2026-08-01T13:00:00Z"),
+  ], { startMonth: "2026-07", now: new Date("2026-08-15T12:00:00Z"), timeZone: "Asia/Bangkok" });
+  assert.deepEqual(result.months.map(m => [m.month, m.minutes]), [["2026-07", 30], ["2026-08", 90]]);
+  assert.equal(result.startMonth, "2026-07");
+  assert.equal(result.totalMinutes, 120);
+  assert.equal(result.totalMilliseconds, 7_200_000);
+});
+
+test("rounds the whole-period total only after combining fractional minutes across months", () => {
+  const result = calculateLogtime([
+    at("2026-10-31T23:59:20Z", "2026-11-01T00:00:40Z"),
+    at("2026-09-01T10:00:00Z", "2026-09-01T11:00:00Z"),
+  ], { startMonth: "2026-10", now: new Date("2026-11-01T00:01:00Z"), timeZone: "UTC" });
+  assert.deepEqual(result.months.map(m => m.minutes), [0, 0]);
+  assert.equal(result.totalMilliseconds, 80_000);
+  assert.equal(result.totalMinutes, 1);
+});
+
+test("a chosen current month includes the live session only up to the snapshot", () => {
+  const result = calculateLogtime([
+    at("2026-10-31T23:30:00Z", null),
+    at("2026-11-01T00:00:00Z", null),
+  ], { startMonth: "2026-11", now: new Date("2026-11-01T01:00:00Z"), timeZone: "UTC" });
+  assert.deepEqual(result.months.map(m => m.minutes), [60]);
+  assert.equal(result.totalMinutes, 60);
+});

@@ -1,25 +1,29 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { isValidStartMonth, START_MONTH } from "./period";
 
-export const START_MONTH = "2026-09";
 export type Location = { id?: number; begin_at: string; end_at: string | null };
 export type MonthTotal = { month: string; minutes: number; milliseconds: number };
 export type Logtime = {
+  startMonth: string;
+  totalMinutes: number;
+  totalMilliseconds: number;
   months: MonthTotal[];
   timeZone: string;
   asOf: string;
   hasActiveSession: boolean;
 };
 
-export function startOfTracking(timeZone: string): number {
-  return Temporal.PlainDate.from(`${START_MONTH}-01`)
+export function startOfTracking(timeZone: string, startMonth = START_MONTH): number {
+  if (!isValidStartMonth(startMonth)) throw new Error("Invalid start month");
+  return Temporal.PlainDate.from(`${startMonth}-01`)
     .toZonedDateTime(timeZone).epochMilliseconds;
 }
 
 export function calculateLogtime(
   locations: Location[],
-  { timeZone, now }: { timeZone: string; now: Date },
+  { timeZone, now, startMonth = START_MONTH }: { timeZone: string; now: Date; startMonth?: string },
 ): Logtime {
-  const start = startOfTracking(timeZone);
+  const start = startOfTracking(timeZone, startMonth);
   const end = now.getTime();
   if (!Number.isFinite(end)) throw new Error("Invalid snapshot time");
 
@@ -61,5 +65,6 @@ export function calculateLogtime(
     });
     month = nextMonth;
   }
-  return { months, timeZone, asOf: now.toISOString(), hasActiveSession };
+  const totalMilliseconds = months.reduce((sum, month) => sum + month.milliseconds, 0);
+  return { months, startMonth, totalMilliseconds, totalMinutes: Math.floor(totalMilliseconds / 60_000), timeZone, asOf: now.toISOString(), hasActiveSession };
 }

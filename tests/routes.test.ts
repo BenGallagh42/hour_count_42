@@ -79,6 +79,34 @@ test("logtime requires authentication and validates the timezone", async () => {
   assert.equal((await invalidZone.json()).code, "timezone");
 });
 
+test("passes the selected month boundary to 42 and rejects invalid periods before fetching", async () => {
+  const cookie = await createSession({ userId: 42, login: "testuser", accessToken: "token", expiresAt: Math.floor(Date.now() / 1000) + 1000 }, process.env.SESSION_SECRET!);
+  const headers = { cookie: `${SESSION_COOKIE}=${cookie}` };
+  const originalFetch = global.fetch;
+  const calls: URL[] = [];
+  global.fetch = async input => {
+    const url = new URL(String(input));
+    calls.push(url);
+    return Response.json(url.searchParams.has("filter[active]") ? [] : [
+      { id: 1, begin_at: "2026-06-30T16:30:00Z", end_at: "2026-06-30T17:15:00Z" },
+    ]);
+  };
+  try {
+    for (const start of ["", "bad", "2026-13", "2026-00", "2026-7", "2026-07-01", "1969-12", "9999-12"]) {
+      const response = await logtime(new NextRequest(`https://logtime.example.com/api/logtime?timezone=UTC&start=${start}`, { headers }));
+      assert.equal(response.status, 400, start);
+      assert.equal((await response.json()).code, "period");
+    }
+    assert.equal(calls.length, 0);
+    const response = await logtime(new NextRequest("https://logtime.example.com/api/logtime?timezone=Asia%2FBangkok&start=2026-07", { headers }));
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.startMonth, "2026-07");
+    assert.equal(result.totalMinutes, 15);
+    assert.equal(calls.find(url => url.searchParams.has("range[end_at]"))?.searchParams.get("range[end_at]")?.split(",")[0], "2026-06-30T17:00:00.000Z");
+  } finally { global.fetch = originalFetch; }
+});
+
 test("logout rejects cross-origin requests and expires the session on a same-origin POST", async () => {
   assert.equal((await logout(new NextRequest("https://logtime.example.com/api/auth/logout", { method: "POST", headers: { origin: "https://other.example.com" } }))).status, 403);
   const response = await logout(new NextRequest("https://logtime.example.com/api/auth/logout", { method: "POST", headers: { origin: "https://logtime.example.com" } }));

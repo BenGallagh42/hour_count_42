@@ -31,8 +31,9 @@ test("shows monthly minutes on mobile and logs out through the actual browser fo
     expiresAt: Math.floor(Date.now() / 1000) + 3600 }, "browser-test-session-secret-at-least-32-characters");
   await context.addCookies([{ name: "logtime42_session", value: session, domain: "127.0.0.1", path: "/", httpOnly: true, sameSite: "Lax" }]);
   await page.route("**/api/logtime?**", route => route.fulfill({ json: {
+    startMonth: "2026-09", totalMinutes: 23453, totalMilliseconds: 1407180000,
     months: [{ month: "2026-09", minutes: 7842, milliseconds: 470520000 }, { month: "2026-10", minutes: 9457, milliseconds: 567420000 }, { month: "2026-11", minutes: 6154, milliseconds: 369240000 }],
-    timeZone: "Asia/Bangkok", asOf: "2026-11-30T12:00:00.000Z", hasActiveSession: true,
+    timeZone: new URL(route.request().url()).searchParams.get("timezone"), asOf: "2026-11-30T12:00:00.000Z", hasActiveSession: true,
   } }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -65,4 +66,40 @@ test("shows monthly minutes on mobile and logs out through the actual browser fo
   expect((await context.cookies()).some(cookie => cookie.name === "logtime42_session")).toBe(false);
   await page.reload();
   await expect(page.getByRole("link", { name: "Se connecter avec 42" })).toBeVisible();
+});
+
+test("chooses and remembers a month and year, showing the new total in both languages", async ({ page, context }) => {
+  const session = await createSession({ userId: 42, login: "testuser", accessToken: "fake-browser-token",
+    expiresAt: Math.floor(Date.now() / 1000) + 3600 }, "browser-test-session-secret-at-least-32-characters");
+  await context.addCookies([{ name: "logtime42_session", value: session, domain: "127.0.0.1", path: "/", httpOnly: true, sameSite: "Lax" }]);
+  const requestedStarts: string[] = [];
+  await page.route("**/api/logtime?**", route => {
+    const url = new URL(route.request().url());
+    const startMonth = url.searchParams.get("start") ?? "2026-09";
+    requestedStarts.push(startMonth);
+    const minutes = startMonth === "2026-09" ? 0 : 125;
+    return route.fulfill({ json: {
+      startMonth, totalMinutes: minutes, totalMilliseconds: minutes * 60000,
+      months: [{ month: startMonth, minutes, milliseconds: minutes * 60000 }],
+      timeZone: url.searchParams.get("timezone"), asOf: "2026-11-30T12:00:00.000Z", hasActiveSession: false,
+    } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("0 h 00 min");
+  await page.getByLabel("Starting month", { exact: true }).selectOption("07");
+  await page.getByLabel("Starting year", { exact: true }).selectOption("2025");
+  await expect(page.getByRole("row", { name: /July 2025/ })).toContainText("2 h 05 min");
+  expect(requestedStarts).toContain("2025-07");
+  await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("2 h 05 min");
+  await page.reload();
+  await expect(page.getByLabel("Starting month", { exact: true })).toHaveValue("07");
+  await expect(page.getByLabel("Starting year", { exact: true })).toHaveValue("2025");
+  await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("2 h 05 min");
+  await page.screenshot({ path: "test-results/period-mobile-en.png", fullPage: true });
+  await page.getByRole("button", { name: "Français", exact: true }).click();
+  await expect(page.getByLabel("Mois de départ", { exact: true })).toHaveValue("07");
+  await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("juillet 2025");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/period-mobile-fr.png", fullPage: true });
 });
