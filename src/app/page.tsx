@@ -5,6 +5,7 @@ import Dashboard from "./dashboard";
 import SiteHeader from "./site-header";
 import MonthChart from "./month-chart";
 import { getLocale, LANGUAGE_COOKIE, messages } from "@/lib/i18n";
+import { getTheme, THEME_COOKIE } from "@/lib/theme";
 import { Duration, Icon } from "./ui";
 
 const previewMonths = [
@@ -16,6 +17,7 @@ const previewMonths = [
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const cookieStore = await cookies();
   const locale = getLocale(cookieStore.get(LANGUAGE_COOKIE)?.value);
+  const theme = getTheme(cookieStore.get(THEME_COOKIE)?.value);
   const t = messages[locale];
   let configured = true;
   let session = null;
@@ -28,8 +30,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   return (
     <div className="shell">
       <a className="skip-link" href="#main-content">{t.skip}</a>
-      {session ? <Dashboard login={session.login} locale={locale} /> : <>
-        <SiteHeader locale={locale} />
+      {session ? <Dashboard login={session.login} locale={locale} theme={theme} /> : <>
+        <SiteHeader locale={locale} theme={theme} />
         <main id="main-content" tabIndex={-1}>
         <section className="login-panel">
           <div className="login-heading">

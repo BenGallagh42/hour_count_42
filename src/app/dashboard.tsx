@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { normalizeLogin, type LogtimeResult } from "@/lib/user-search";
 import { intlLocales, messages, type ApiErrorCode, type Locale } from "@/lib/i18n";
 import { currentMonth, isValidStartMonth, MIN_MONTH, START_MONTH } from "@/lib/period";
+import type { ThemePreference } from "@/lib/theme";
 
 import { Icon } from "./ui";
 import SiteHeader from "./site-header";
 import LogtimeReport from "./logtime-report";
 
-export default function Dashboard({ login, locale }: { login: string; locale: Locale }) {
+export default function Dashboard({ login, locale, theme }: { login: string; locale: Locale; theme: ThemePreference }) {
   const t = messages[locale];
   const [targetLogin, setTargetLogin] = useState(login);
   const [searchInput, setSearchInput] = useState("");
@@ -95,7 +96,7 @@ export default function Dashboard({ login, locale }: { login: string; locale: Lo
 
   const result = data && data.user.login === targetLogin && data.startMonth === startMonth && data.timeZone === timeZone ? data : null;
   return <>
-    <SiteHeader locale={locale} login={login} search={
+    <SiteHeader locale={locale} theme={theme} login={login} search={
       <form className="user-search" role="search" onSubmit={event => { event.preventDefault(); searchUser(); }}>
         <label className="sr-only" htmlFor="user-login">{t.searchLabel}</label>
         <div className="search-controls"><Icon name="search" />

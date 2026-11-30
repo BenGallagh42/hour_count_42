@@ -1,6 +1,6 @@
 import { intlLocales, type Locale } from "@/lib/i18n";
 
-export function Icon({ name, className = "" }: { name: "search" | "refresh" | "calendar" | "globe" | "arrow" | "logout" | "clock" | "info" | "chevron" | "back"; className?: string }) {
+export function Icon({ name, className = "" }: { name: "search" | "refresh" | "calendar" | "globe" | "arrow" | "logout" | "clock" | "info" | "chevron" | "back" | "sun" | "moon" | "monitor"; className?: string }) {
   const paths = {
     search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></>,
     refresh: <><path d="M20 7v5h-5M4 17v-5h5" /><path d="M6.2 6.2A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.8 5.8" /></>,
@@ -12,6 +12,9 @@ export function Icon({ name, className = "" }: { name: "search" | "refresh" | "c
     info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6m0-10v.01" /></>,
     chevron: <path d="m8 10 4 4 4-4" />,
     back: <path d="M19 12H5m5-5-5 5 5 5" />,
+    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
+    moon: <path d="M20.9 13A9 9 0 0 1 11 3.1 7 7 0 0 0 20.9 13Z" />,
+    monitor: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M12 17v4m-4 0h8" /></>,
   };
   return <svg className={`icon ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }

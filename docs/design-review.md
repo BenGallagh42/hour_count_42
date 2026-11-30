@@ -20,9 +20,13 @@ primary use case. This revision implements that approved design.
   Home/End, Escape, blur and outside-pointer dismissal are supported. Tooltips
   remain visible while the pointer moves onto them.
 - All labels remain available in English and French, with English the default.
-- The chosen light palette is consistent across system appearances. DM Sans is
-  used for the interface and tabular numbers; Space Grotesk remains in the brand.
-  Both fonts remain local. Reduced motion and forced colors are supported.
+- Appearance defaults to System and follows OS changes automatically. A header
+  selector offers Light, Dark and System in both languages. Dark mode pairs
+  charcoal surfaces with sage accents, light text and a light tooltip.
+- The preference is stored in a one-year cookie and rendered on the server before
+  the first paint. Switching appearance does not reload the report or its data.
+  DM Sans is used for the interface and tabular numbers; Space Grotesk remains in
+  the brand. Both fonts remain local. Reduced motion and forced colors are supported.
 
 No API, OAuth, access-control, timezone-calculation or rounding code changed.
 The Singapore Vercel region is unchanged.
@@ -40,23 +44,30 @@ consistency. It was a same-model review, not an external cross-model audit.
 - Tooltip title capitalization also affected duration units. It now applies only
   to the month title; hours and minutes retain their correct casing.
 - Axis label centers align with their corresponding grid lines.
+- The dark palette uses separate semantic colors for surfaces, controls, errors,
+  tooltips and shadows. Secondary text has 7.39:1 contrast on the report surface,
+  chart bars 5.99:1, and tooltip units 5.69:1 against the light tooltip background.
 
 ## Verification
 
 - 36 unit/integration tests: calculations, month boundaries, pagination, routes,
   sessions, authentication and 42 error handling.
-- 9 Chrome browser scenarios: English/French persistence, OAuth initiation,
+- 12 Chrome browser scenarios: English/French persistence, OAuth initiation,
   native logout, period persistence, peer search, stale-request cancellation,
   long histories, loading/errors/zero state, reduced motion and keyboard access.
 - New interaction coverage verifies exact hover values, tooltip pointer transfer,
   Escape without loss of focus, first/last-month keyboard navigation, edge
   containment, tap/outside dismissal, zero-time hit areas and independent monthly
   scrolling without API requests or changes to the total.
+- Appearance checks cover live system changes, explicit overrides, reload and
+  language persistence, logout, unchanged data-request counts, and a saved theme
+  rendered with JavaScript disabled. Invalid theme cookies fall back to System.
 - Viewports: 320, 390, 768, 1280 and 1440 pixels; both languages and system color
   preferences; 200% root text size, including a six-month chart at narrow widths.
 - Production build, TypeScript and whitespace validation pass.
 - Actual rendered screenshots are in ignored `test-results/design/`, including
-  the three-month desktop report and the twelve-month French report.
+  the three-month desktop report, the twelve-month French report, dark login and
+  report screens, and enlarged-text mobile layouts.
 
 Authenticated browser checks use explicit test sessions and API fixtures. A fresh
 real 42 authorization and Safari/Firefox are not covered by this visual revision.

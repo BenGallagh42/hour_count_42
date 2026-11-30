@@ -6,6 +6,7 @@ export const intlLocales = { en: "en-GB", fr: "fr-FR" };
 const en = {
   description: "Your hours at 42, with a total and monthly breakdown for your chosen period.",
   home: "42 Logtime, home", language: "Language", logout: "Sign out",
+  appearance: "Appearance", themeNames: { system: "System", light: "Light", dark: "Dark" },
   skip: "Skip to content", madeFor: "A little clarity for your time at 42.",
   headline: "Your hours.", headlineSecond: "Month by month.",
   intro: "Choose a starting month and see your 42 logtime,", introSecond: "in hours and minutes.",
@@ -63,6 +64,7 @@ const en = {
 const fr: typeof en = {
   description: "Tes heures de connexion à 42, avec le total et le détail mensuel sur la période de ton choix.",
   home: "42 Logtime, accueil", language: "Langue", logout: "Se déconnecter",
+  appearance: "Apparence", themeNames: { system: "Système", light: "Clair", dark: "Sombre" },
   skip: "Aller au contenu", madeFor: "Un peu de clarté sur ton temps à 42.",
   headline: "Tes heures.", headlineSecond: "Mois par mois.",
   intro: "Choisis un mois de départ et retrouve ton logtime 42,", introSecond: "en heures et en minutes.",
