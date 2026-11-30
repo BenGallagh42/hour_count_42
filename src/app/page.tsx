@@ -2,9 +2,10 @@ import { cookies } from "next/headers";
 import { getConfig, SESSION_COOKIE } from "@/lib/config";
 import { readSession } from "@/lib/session";
 import Dashboard from "./dashboard";
-import LanguageSwitch from "./language-switch";
+import SiteHeader from "./site-header";
+import MonthChart from "./month-chart";
 import { getLocale, LANGUAGE_COOKIE, messages } from "@/lib/i18n";
-import { Duration, Icon, MonthChart } from "./ui";
+import { Duration, Icon } from "./ui";
 
 const previewMonths = [
   { month: "2026-09", minutes: 7842, milliseconds: 470520000 },
@@ -27,12 +28,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   return (
     <div className="shell">
       <a className="skip-link" href="#main-content">{t.skip}</a>
-      <header className="header">
-        <a className="brand" href="/" aria-label={t.home}><span className="brand-number">42</span><span className="brand-word">logtime<span className="brand-period">.</span></span></a>
-        <div className="header-actions"><LanguageSwitch locale={locale} />{session && <form action="/api/auth/logout" method="post"><button className="text-button logout-button" type="submit"><Icon name="logout" /><span>{t.logout}</span></button></form>}</div>
-      </header>
-      <main id="main-content" tabIndex={-1}>
-      {session ? <Dashboard login={session.login} locale={locale} /> : (
+      {session ? <Dashboard login={session.login} locale={locale} /> : <>
+        <SiteHeader locale={locale} />
+        <main id="main-content" tabIndex={-1}>
         <section className="login-panel">
           <div className="login-heading">
             <h1>{t.headline}<br />{t.headlineSecond}</h1>
@@ -51,8 +49,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             </div>
           </section>
         </section>
-      )}
-      </main>
+        </main>
+      </>}
       <footer className="footer"><span>{t.madeFor}</span><span>{t.disclaimer}</span></footer>
     </div>
   );

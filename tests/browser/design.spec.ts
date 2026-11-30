@@ -103,6 +103,8 @@ test("provides immediate loading feedback, actionable errors and an honest zero 
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("0 h 00 min");
   await expect(page.getByRole("status")).toContainText("No time recorded yet");
+  await page.locator(".chart-column").first().hover();
+  await expect(page.getByRole("tooltip")).toContainText("0 h 00 min");
   await page.screenshot({ path: "test-results/design/zero-dark.png" });
 });
 
@@ -123,4 +125,75 @@ test("sign-in remains keyboard accessible with a clearly labelled sample preview
       await page.screenshot({ path: `test-results/design/login-${colorScheme}-${width}.png`, fullPage: true });
     }
   }
+});
+
+test("shows exact hover and keyboard values while the yearly month list scrolls independently", async ({ page, context }) => {
+  await signIn(context);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.addInitScript(() => localStorage.setItem("logtime42_start_month", "2025-12"));
+  let requests = 0;
+  await page.route("**/api/logtime?**", route => {
+    requests++;
+    const params = new URL(route.request().url()).searchParams;
+    return route.fulfill({ json: fixture(params.get("timezone")!, params.get("start")!) });
+  });
+  await page.goto("/");
+  await expect(page.locator(".chart-column")).toHaveCount(12);
+  await expect(page.locator("tbody tr")).toHaveCount(12);
+  await expect(page.locator("tbody tr").first()).toContainText("November 2026");
+  const total = await page.locator(".total-duration").innerText();
+  const requestCount = requests;
+  const october = page.getByRole("button", { name: "October 2026: 238 h 03 min", exact: true });
+  await october.hover();
+  await expect(page.getByRole("tooltip")).toContainText("October 2026");
+  await expect(page.getByRole("tooltip")).toContainText("238 h 03 min");
+  await page.getByRole("tooltip").hover();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  const november = page.getByRole("button", { name: "November 2026: 0 h 59 min", exact: true });
+  await november.focus();
+  await expect(page.getByRole("tooltip")).toContainText("0 h 59 min");
+  await page.keyboard.press("Home");
+  await expect(page.locator(".chart-column").first()).toBeFocused();
+  await expect(page.getByRole("tooltip")).toContainText("December 2025");
+  await page.keyboard.press("End");
+  await expect(november).toBeFocused();
+  const tooltip = await page.getByRole("tooltip").boundingBox();
+  const plot = await page.locator(".chart-plot").boundingBox();
+  expect(tooltip!.x).toBeGreaterThanOrEqual(plot!.x);
+  expect(tooltip!.x + tooltip!.width).toBeLessThanOrEqual(plot!.x + plot!.width + 1);
+  await page.keyboard.press("Escape");
+  await expect(november).toBeFocused();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await page.locator(".month-scroll").hover();
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(() => page.locator(".month-scroll").evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect(page.getByRole("row", { name: /December 2025/ })).toBeInViewport();
+  expect((await page.locator(".chart-plot").boundingBox())!.y).toBe(plot!.y);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await page.locator(".total-duration").innerText()).toBe(total);
+  expect(requests).toBe(requestCount);
+  await page.getByRole("button", { name: "Français", exact: true }).click();
+  await page.locator(".chart-column").last().hover();
+  await expect(page.getByRole("tooltip")).toContainText("novembre 2026");
+  await expect(page.getByRole("tooltip")).toContainText("0 h 59 min");
+  await page.screenshot({ path: "test-results/design/version-c-year-fr.png", fullPage: true });
+});
+
+test("reveals a month's exact minutes on touch and dismisses the value outside the chart", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await signIn(context);
+  await page.route("**/api/logtime?**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    return route.fulfill({ json: fixture(params.get("timezone")!, params.get("start")!) });
+  });
+  await page.goto("http://127.0.0.1:3100/");
+  await page.getByRole("button", { name: "November 2026: 0 h 59 min", exact: true }).tap();
+  await expect(page.getByRole("tooltip")).toContainText("0 h 59 min");
+  await page.locator(".section-heading").tap();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await noOverflow(page);
+  await context.close();
 });

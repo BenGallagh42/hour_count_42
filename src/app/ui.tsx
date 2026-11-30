@@ -1,6 +1,4 @@
-import type { CSSProperties } from "react";
-import { intlLocales, messages, type Locale } from "@/lib/i18n";
-import type { MonthTotal } from "@/lib/logtime";
+import { intlLocales, type Locale } from "@/lib/i18n";
 
 export function Icon({ name, className = "" }: { name: "search" | "refresh" | "calendar" | "globe" | "arrow" | "logout" | "clock" | "info" | "chevron" | "back"; className?: string }) {
   const paths = {
@@ -28,32 +26,3 @@ export function Duration({ minutes, large = false }: { minutes: number; large?: 
 export const monthLabel = (month: string, locale: Locale, short = false) => new Intl.DateTimeFormat(intlLocales[locale], {
   month: short ? "short" : "long", year: "numeric", timeZone: "UTC",
 }).format(new Date(`${month}-01T12:00:00Z`));
-
-/** A compact overview; the full, accessible values are in the adjacent table. */
-export function MonthChart({ months, locale }: { months: MonthTotal[]; locale: Locale }) {
-  const t = messages[locale];
-  const visibleMonths = months.slice(-12);
-  const maxHours = Math.max(1, ...visibleMonths.map(month => month.milliseconds / 3_600_000));
-  const step = maxHours <= 4 ? 1 : maxHours <= 20 ? 5 : maxHours <= 100 ? 25 : maxHours <= 300 ? 50 : 100;
-  const ceiling = Math.ceil(maxHours / step) * step;
-  return <div className="month-chart">
-    <div className="chart-heading"><h3>{t.overview}</h3><span>{months.length > 12 ? t.latestTwelve : t.hoursUnit}</span></div>
-    <div className="chart-plot" data-dense={visibleMonths.length > 3} aria-hidden="true">
-      <div className="chart-scale"><span>{ceiling} h</span><span>{ceiling / 2} h</span><span>0 h</span></div>
-      <div className="chart-columns" style={{ "--column-count": Math.max(visibleMonths.length, 1) } as CSSProperties}>
-        <div className="chart-guides"><i /><i /><i /></div>
-        {visibleMonths.map((month, index) => <div className="chart-column" key={month.month}
-          title={`${monthLabel(month.month, locale)}: ${Math.floor(month.minutes / 60)} h ${String(month.minutes % 60).padStart(2, "0")} min`}
-          data-label={visibleMonths.length <= 6 || index % 3 === 0 || index === visibleMonths.length - 1}
-          data-edge={index === 0 || index === visibleMonths.length - 1}>
-          <div className="chart-bar-space"><span className="chart-bar" data-current={index === visibleMonths.length - 1}
-            style={{ height: `${month.milliseconds / 3_600_000 / ceiling * 100}%` }}>
-            {visibleMonths.length <= 3 && <span className="chart-value">≈ {new Intl.NumberFormat(intlLocales[locale], { maximumFractionDigits: 1 }).format(month.minutes / 60)}<small> h</small></span>}
-          </span></div>
-          <span className="chart-month">{new Intl.DateTimeFormat(intlLocales[locale], { month: "short", timeZone: "UTC" }).format(new Date(`${month.month}-01T12:00:00Z`))}</span>
-          <span className="chart-year">{visibleMonths.length > 6 || index === 0 || month.month.endsWith("-01") ? month.month.slice(0, 4) : "\u00a0"}</span>
-        </div>)}
-      </div>
-    </div>
-  </div>;
-}

@@ -41,6 +41,9 @@ test("shows monthly minutes on mobile and logs out through the actual browser fo
   await expect(page.getByRole("heading", { name: "Your logtime" })).toBeVisible();
   await expect(page.getByRole("row", { name: /September 2026/ })).toContainText("130 h 42 min");
   await page.screenshot({ path: "test-results/dashboard-mobile-en.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.screenshot({ path: "test-results/design/version-c-desktop-en.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("Calculation time zone").selectOption("Asia/Bangkok");
   await page.getByRole("button", { name: "Français", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ton logtime" })).toBeVisible();
