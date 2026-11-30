@@ -2,6 +2,8 @@
 
 Une page pour se connecter avec 42 et voir son temps de connexion **chaque mois depuis septembre 2026**, en heures et minutes. Next.js, déployable directement sur Vercel, sans base de données.
 
+L’interface est en anglais par défaut. Le bouton **EN / FR** traduit également les mois, dates et messages d’erreur ; le choix est conservé dans un cookie pendant un an, y compris après la déconnexion.
+
 ## Configuration sur Vercel
 
 1. Importe ce dépôt GitHub dans Vercel. Le framework **Next.js** est détecté automatiquement ; conserve les commandes par défaut. Utilise Node.js **22 ou 24**.

@@ -68,11 +68,15 @@ test("real route handlers complete OAuth, restrict data to the signed-in user, a
 });
 
 test("logtime requires authentication and validates the timezone", async () => {
-  assert.equal((await logtime(new NextRequest("https://logtime.example.com/api/logtime?timezone=UTC"))).status, 401);
+  const unauthorized = await logtime(new NextRequest("https://logtime.example.com/api/logtime?timezone=UTC"));
+  assert.equal(unauthorized.status, 401);
+  assert.equal((await unauthorized.json()).code, "expired");
   const cookie = await createSession({ userId: 42, login: "testuser", accessToken: "token", expiresAt: Math.floor(Date.now() / 1000) + 1000 }, process.env.SESSION_SECRET!);
-  assert.equal((await logtime(new NextRequest("https://logtime.example.com/api/logtime?timezone=invalid", {
+  const invalidZone = await logtime(new NextRequest("https://logtime.example.com/api/logtime?timezone=invalid", {
     headers: { cookie: `${SESSION_COOKIE}=${cookie}` },
-  }))).status, 400);
+  }));
+  assert.equal(invalidZone.status, 400);
+  assert.equal((await invalidZone.json()).code, "timezone");
 });
 
 test("logout rejects cross-origin requests and expires the session on a same-origin POST", async () => {

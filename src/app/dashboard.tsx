@@ -2,14 +2,16 @@
 
 import { useEffect, useState } from "react";
 import type { Logtime } from "@/lib/logtime";
+import { intlLocales, messages, type ApiErrorCode, type Locale } from "@/lib/i18n";
 
-const monthLabel = (month: string) => new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`));
+const monthLabel = (month: string, locale: Locale) => new Intl.DateTimeFormat(intlLocales[locale], { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`));
 
-export default function Dashboard({ login }: { login: string }) {
+export default function Dashboard({ login, locale }: { login: string; locale: Locale }) {
+  const t = messages[locale];
   const [timeZone, setTimeZone] = useState("");
   const [zones, setZones] = useState<string[]>([]);
   const [data, setData] = useState<Logtime | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ApiErrorCode | null>(null);
   const [expired, setExpired] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
@@ -26,14 +28,17 @@ export default function Dashboard({ login }: { login: string }) {
   useEffect(() => {
     if (!timeZone) return;
     const controller = new AbortController();
-    setLoading(true); setError(""); setExpired(false); setData(null);
+    setLoading(true); setError(null); setExpired(false); setData(null);
     fetch(`/api/logtime?timezone=${encodeURIComponent(timeZone)}`, { signal: controller.signal, cache: "no-store" })
       .then(async response => {
         const result = await response.json();
-        if (!response.ok) { setExpired(response.status === 401); throw new Error(result.error || "Impossible de charger tes heures."); }
-        if (!controller.signal.aborted) setData(result);
+        if (controller.signal.aborted) return;
+        if (!response.ok) {
+          setExpired(response.status === 401);
+          setError(typeof result.code === "string" && Object.hasOwn(messages.en.apiErrors, result.code) ? result.code as ApiErrorCode : "load");
+        } else setData(result);
       })
-      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Impossible de charger tes heures."); })
+      .catch(() => { if (!controller.signal.aborted) setError("load"); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [timeZone, refresh]);
@@ -45,14 +50,14 @@ export default function Dashboard({ login }: { login: string }) {
 
   return (
     <section className="dashboard">
-      <div className="dashboard-heading"><div><p className="account">@{login}</p><h1>Ton logtime</h1><p className="subtitle">Depuis septembre 2026</p></div><button className="secondary-button" disabled={loading} onClick={() => setRefresh(n => n + 1)}>Actualiser</button></div>
-      <div className="timezone-field"><label htmlFor="timezone">Fuseau du calcul</label><select id="timezone" value={timeZone} onChange={event => changeTimeZone(event.target.value)} disabled={!timeZone}>{!timeZone && <option>Chargement…</option>}{zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}</select></div>
-      {loading && <div className="loading-panel" role="status"><span className="spinner" aria-hidden="true" />Récupération de tes connexions auprès de 42…</div>}
-      {error && <div className="notice" role="alert"><p>{error}</p>{expired ? <a className="primary-button" href="/api/auth/login">Se reconnecter avec 42</a> : <button className="secondary-button" onClick={() => setRefresh(n => n + 1)}>Réessayer</button>}</div>}
+      <div className="dashboard-heading"><div><p className="account">@{login}</p><h1>{t.dashboard}</h1><p className="subtitle">{t.since}</p></div><button className="secondary-button" disabled={loading} onClick={() => setRefresh(n => n + 1)}>{t.refresh}</button></div>
+      <div className="timezone-field"><label htmlFor="timezone">{t.timezone}</label><select id="timezone" value={timeZone} onChange={event => changeTimeZone(event.target.value)} disabled={!timeZone}>{!timeZone && <option>{t.loading}</option>}{zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}</select></div>
+      {loading && <div className="loading-panel" role="status"><span className="spinner" aria-hidden="true" />{t.fetching}</div>}
+      {error && <div className="notice" role="alert"><p>{t.apiErrors[error]}</p>{expired ? <a className="primary-button" href="/api/auth/login">{t.reconnect}</a> : <button className="secondary-button" onClick={() => setRefresh(n => n + 1)}>{t.retry}</button>}</div>}
       {data && <>
-        <div className="month-list"><table><caption className="sr-only">Temps de connexion mensuel en heures et minutes</caption><thead><tr><th scope="col">Mois</th><th scope="col">Temps de connexion</th></tr></thead><tbody>{data.months.map((month, index) => <tr key={month.month}><th scope="row"><span className="month-name">{monthLabel(month.month)}</span>{index === data.months.length - 1 && <span className="current-month">En cours</span>}</th><td className="duration">{Math.floor(month.minutes / 60)}<span> h </span>{String(month.minutes % 60).padStart(2, "0")}<span> min</span></td></tr>)}</tbody></table>{data.months.length === 0 && <p className="empty">Le suivi commence le 1er septembre 2026.</p>}</div>
-        <p className="updated">Calculé le {new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone }).format(new Date(data.asOf))}{data.hasActiveSession && " · Connexion en cours incluse"}</p>
-        <details className="calculation-note"><summary>Comment c’est calculé ?</summary><p>Les durées des connexions aux postes 42 sont additionnées, puis affichées en minutes complètes. Une session à cheval sur deux mois est répartie selon le fuseau choisi. Les sessions qui se chevauchent ne sont comptées qu’une fois.</p><p>Une connexion en cours est comptée jusqu’à la dernière actualisation. Les résultats dépendent de l’historique fourni par 42. Choisis le fuseau de ton campus pour retrouver ses mois calendaires.</p></details>
+        <div className="month-list"><table><caption className="sr-only">{t.tableCaption}</caption><thead><tr><th scope="col">{t.month}</th><th scope="col">{t.connectionTime}</th></tr></thead><tbody>{data.months.map((month, index) => <tr key={month.month}><th scope="row"><span className="month-name">{monthLabel(month.month, locale)}</span>{index === data.months.length - 1 && <span className="current-month">{t.currentMonth}</span>}</th><td className="duration">{Math.floor(month.minutes / 60)}<span> h </span>{String(month.minutes % 60).padStart(2, "0")}<span> min</span></td></tr>)}</tbody></table>{data.months.length === 0 && <p className="empty">{t.empty}</p>}</div>
+        <p className="updated">{t.updated} {new Intl.DateTimeFormat(intlLocales[locale], { dateStyle: "short", timeStyle: "short", timeZone }).format(new Date(data.asOf))}{data.hasActiveSession && t.activeIncluded}</p>
+        <details className="calculation-note"><summary>{t.calculationTitle}</summary><p>{t.calculationFirst}</p><p>{t.calculationSecond}</p></details>
       </>}
     </section>
   );
