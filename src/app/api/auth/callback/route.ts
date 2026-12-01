@@ -11,12 +11,16 @@ export async function GET(request: NextRequest) {
   try { config = getConfig(); } catch {
     return NextResponse.json({ error: "La connexion 42 n’est pas encore configurée." }, { status: 503, headers: privateHeaders });
   }
+  const state = request.cookies.get(STATE_COOKIE)?.value;
   const redirect = (error?: string) => {
-    const response = NextResponse.redirect(new URL(error ? `/?error=${error}` : "/", config.appUrl), { headers: privateHeaders });
+    const destination = new URL("/", config.appUrl);
+    if (state?.startsWith("planner.")) destination.searchParams.set("view", "planner");
+    if (error) destination.searchParams.set("error", error);
+    const response = NextResponse.redirect(destination, { headers: privateHeaders });
     response.cookies.set(STATE_COOKIE, "", { ...cookieOptions(config.secure), maxAge: 0 });
     return response;
   };
-  if (!validOAuthState(request.cookies.get(STATE_COOKIE)?.value, request.nextUrl.searchParams.get("state") ?? undefined)) {
+  if (!validOAuthState(state, request.nextUrl.searchParams.get("state") ?? undefined)) {
     return redirect("state");
   }
   if (request.nextUrl.searchParams.has("error")) return redirect("denied");

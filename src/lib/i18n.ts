@@ -4,6 +4,8 @@ export const getLocale = (value?: string): Locale => value === "fr" ? "fr" : "en
 export const intlLocales = { en: "en-GB", fr: "fr-FR" };
 
 const en = {
+  workspace: "Workspace", reportTab: "Logtime", plannerTab: "Monthly planner",
+  plannerIntro: "Set a monthly target and spread your remaining hours across the days you go to campus.",
   description: "Your hours at 42, with a total and monthly breakdown for your chosen period.",
   home: "42 Logtime, home", language: "Language", logout: "Sign out",
   appearance: "Appearance", themeNames: { system: "System", light: "Light", dark: "Dark" },
@@ -62,6 +64,8 @@ const en = {
 };
 
 const fr: typeof en = {
+  workspace: "Espace personnel", reportTab: "Logtime", plannerTab: "Planning mensuel",
+  plannerIntro: "Fixe ton objectif du mois et répartis les heures restantes sur tes jours de présence au campus.",
   description: "Tes heures de connexion à 42, avec le total et le détail mensuel sur la période de ton choix.",
   home: "42 Logtime, accueil", language: "Langue", logout: "Se déconnecter",
   appearance: "Apparence", themeNames: { system: "Système", light: "Clair", dark: "Sombre" },

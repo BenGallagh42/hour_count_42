@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { normalizeLogin, type LogtimeResult } from "@/lib/user-search";
 import { intlLocales, messages, type ApiErrorCode, type Locale } from "@/lib/i18n";
-import { currentMonth, isValidStartMonth, MIN_MONTH, START_MONTH } from "@/lib/period";
+import { currentMonth, isValidStartMonth, MIN_MONTH, preferredTimeZone, START_MONTH } from "@/lib/period";
 import type { ThemePreference } from "@/lib/theme";
 
 import { Icon } from "./ui";
@@ -30,9 +30,7 @@ export default function Dashboard({ login, locale, theme }: { login: string; loc
 
   useEffect(() => {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    let selected = detected;
-    try { selected = localStorage.getItem("logtime42_timezone") || detected; new Intl.DateTimeFormat("fr", { timeZone: selected }); }
-    catch { selected = detected; }
+    const selected = preferredTimeZone();
     const maximum = currentMonth(selected);
     let preferredStart = START_MONTH > maximum ? maximum : START_MONTH;
     try {
