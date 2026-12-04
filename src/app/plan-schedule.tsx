@@ -1,17 +1,18 @@
 import { useMemo } from "react";
 import { intlLocales, messages, type Locale } from "@/lib/i18n";
-import { buildSchedule } from "@/lib/planner";
+import { adjacentMonth, buildSchedule } from "@/lib/planner";
 import { plannerCopy } from "@/lib/planner-copy";
 import type { PlanSettings } from "@/lib/planner-settings";
 import { weekdayNames } from "./plan-editor";
 import { Duration, Icon } from "./ui";
 
-export default function PlanSchedule({ locale, month, settings, recorded, timeZone, now, asOf, onRefresh }: {
-  locale: Locale; month: string; settings: PlanSettings; recorded: number; timeZone: string; now: Date;
+export default function PlanSchedule({ locale, month, settings, recorded, carriedIn = 0, timeZone, now, asOf, onRefresh }: {
+  locale: Locale; month: string; settings: PlanSettings; recorded: number; carriedIn?: number; timeZone: string; now: Date;
   asOf?: string; onRefresh: () => void;
 }) {
   const t = plannerCopy[locale], common = messages[locale];
-  const plan = useMemo(() => buildSchedule(month, settings, recorded, timeZone, now), [month, settings, recorded, timeZone, now]);
+  const plan = useMemo(() => buildSchedule(month, settings, recorded + carriedIn, timeZone, now), [month, settings, recorded, carriedIn, timeZone, now]);
+  const previous = new Intl.DateTimeFormat(intlLocales[locale], { month: "long", timeZone: "UTC" }).format(new Date(`${adjacentMonth(month, -1)}-01T12:00:00Z`));
   const weekdays = weekdayNames(locale, "short");
   const dateFormat = new Intl.DateTimeFormat(intlLocales[locale], { day: "numeric", month: "short", timeZone: "UTC" });
   const timeFormat = new Intl.DateTimeFormat(intlLocales[locale], { timeZone, dateStyle: "short", timeStyle: "short" });
@@ -19,10 +20,11 @@ export default function PlanSchedule({ locale, month, settings, recorded, timeZo
     <div className="plan-progress">
       <dl className="plan-metrics">
         <div><dt>{t.recorded}</dt><dd><Duration minutes={recorded} /></dd></div>
+        {carriedIn > 0 && <div><dt>{t.fromMonth(previous)}</dt><dd><span className="plan-plus">+</span><Duration minutes={carriedIn} /></dd></div>}
         <div><dt>{t.remaining}</dt><dd><Duration minutes={plan.remaining} /></dd></div>
         <div><dt>{t.daysLeft}</dt><dd>{plan.campusDays}</dd></div>
       </dl>
-      {settings.targetMinutes > 0 && <progress aria-label={t.target} max={settings.targetMinutes} value={Math.min(recorded, settings.targetMinutes)} />}
+      {settings.targetMinutes > 0 && <progress aria-label={t.target} max={settings.targetMinutes} value={Math.min(recorded + carriedIn, settings.targetMinutes)} />}
       {asOf && <div className="plan-snapshot"><span>{common.updated} <time dateTime={asOf}>{timeFormat.format(new Date(asOf))}</time></span>
         <button className="text-button" type="button" onClick={onRefresh}><Icon name="refresh" />{common.refresh}</button></div>}
     </div>

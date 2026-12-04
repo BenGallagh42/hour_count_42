@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { messages, type ApiErrorCode, type Locale } from "@/lib/i18n";
-import { currentMonth, isValidStartMonth, preferredTimeZone } from "@/lib/period";
+import { currentMonth, isValidStartMonth, preferredTimeZone, START_MONTH } from "@/lib/period";
+import type { MonthTotal } from "@/lib/logtime";
+import { applyRequirements, CARRY_OVER_START } from "@/lib/requirements";
 import { adjacentMonth } from "@/lib/planner";
 import { plannerCopy } from "@/lib/planner-copy";
 import { plannerStoragePrefix, settingsForMonth, updatedMonth, type PlanSettings } from "@/lib/planner-settings";
@@ -15,7 +17,7 @@ import { usePlanBook } from "./use-plan-book";
 import { Icon, monthLabel } from "./ui";
 
 type Progress = { key: string } & (
-  { minutes: number; asOf: string } | { error: ApiErrorCode }
+  { minutes: number; asOf: string; months: MonthTotal[] } | { error: ApiErrorCode }
 );
 
 function useRecordedMinutes(userId: number, timeZone: string, month: string, refresh: number) {
@@ -26,7 +28,9 @@ function useRecordedMinutes(userId: number, timeZone: string, month: string, ref
     if (!month) return;
     const controller = new AbortController();
     async function load() {
-      const query = new URLSearchParams({ timezone: timeZone, start: month });
+      // Earlier months are needed to know the hours carried into this one.
+      const start = month > CARRY_OVER_START ? CARRY_OVER_START : month;
+      const query = new URLSearchParams({ timezone: timeZone, start });
       try {
         const response = await fetch(`/api/logtime?${query}`, { signal: controller.signal, cache: "no-store" });
         const body = await response.json();
@@ -38,11 +42,11 @@ function useRecordedMinutes(userId: number, timeZone: string, month: string, ref
         }
         const report: LogtimeResult = body;
         const row = report.months.find(item => item.month === month);
-        if (report.user.id !== userId || report.timeZone !== timeZone || report.startMonth !== month ||
+        if (report.user.id !== userId || report.timeZone !== timeZone || report.startMonth !== start ||
             !row || !Number.isSafeInteger(row.minutes) || row.minutes < 0 || !Number.isFinite(Date.parse(report.asOf))) {
           throw new Error("Invalid monthly logtime");
         }
-        setResult({ key, minutes: row.minutes, asOf: report.asOf });
+        setResult({ key, minutes: row.minutes, asOf: report.asOf, months: report.months });
       } catch { if (!controller.signal.aborted) setResult({ key, error: "load" }); }
     }
     void load();
@@ -89,6 +93,10 @@ export default function MonthlyPlanner({ userId, login, locale, theme }: {
   const progress = useRecordedMinutes(userId, timeZone, isCurrent ? current : "", refresh);
   const settings = book && month ? settingsForMonth(book, month) : null;
   const recorded = isCurrent ? progress && "minutes" in progress ? progress.minutes : null : 0;
+  // Same rule as the report: only the current month has a known carry-over.
+  const carriedIn = isCurrent && book && progress && "months" in progress
+    ? applyRequirements(progress.months.filter(item => item.month >= START_MONTH), item => settingsForMonth(book, item).targetMinutes, current)
+      .find(item => item.month === current)?.carriedIn ?? 0 : 0;
 
   function chooseMonth(value: string) {
     const next = value > current ? value : "";
@@ -118,7 +126,7 @@ export default function MonthlyPlanner({ userId, login, locale, theme }: {
       </div>
       {settings && now ? <div className="plan-layout">
         <PlanEditor key={month} settings={settings} locale={locale} onSave={save} />
-        {recorded !== null ? <PlanSchedule locale={locale} month={month} settings={settings} recorded={recorded} timeZone={timeZone} now={now}
+        {recorded !== null ? <PlanSchedule locale={locale} month={month} settings={settings} recorded={recorded} carriedIn={carriedIn} timeZone={timeZone} now={now}
           asOf={isCurrent && progress && "asOf" in progress ? progress.asOf : undefined} onRefresh={() => setRefresh(n => n + 1)} /> :
           progress && "error" in progress ? <div className="plan-placeholder error-panel" role="alert">
             <Icon name="info" /><h2>{common.errorTitle}</h2><p>{common.apiErrors[progress.error]}</p>

@@ -31,7 +31,9 @@
 .plan-footnote { margin-top: -12px; }
 .plan-output { min-width: 0; display: grid; gap: 16px; }
 .plan-progress { padding: 20px 24px; }
-.plan-metrics { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.plan-metrics { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: 16px; }
+.plan-metrics dd:has(.plan-plus) { display: flex; align-items: baseline; gap: .1em; }
+.plan-plus { color: var(--accent); }
 .plan-metrics dt { color: var(--muted); font-size: .8125rem; }
 .plan-metrics dd { margin: 4px 0 0; font-size: 1.625rem; line-height: 1.4; font-weight: 600; font-variant-numeric: tabular-nums; }
 .plan-metrics .duration { font-size: inherit; }

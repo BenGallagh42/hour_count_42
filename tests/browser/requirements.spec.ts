@@ -155,3 +155,17 @@ test("months before September 2026 show no requirement", async ({ page, context 
   await expect(row(page, "August 2026").locator(".requirement-badge")).toHaveCount(0);
   await expect(row(page, "September 2026").locator(".requirement-badge")).toHaveAttribute("data-status", "met");
 });
+
+test("the planner deducts hours carried into the current month", async ({ page, context }) => {
+  const requests = await openOwnReport(page, context);
+  await page.getByRole("link", { name: "Monthly planner" }).click();
+  const metrics = page.locator(".plan-metrics");
+  await expect(metrics.getByRole("definition").first()).toContainText("40 h 00 min");
+  await expect(metrics).toContainText("From November");
+  await expect(metrics).toContainText("+10 h 00 min");
+  await expect(metrics.locator("div").filter({ hasText: "Left to log" })).toContainText("50 h 00 min");
+  expect(requests.at(-1)?.get("start")).toBe("2026-10");
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect(metrics).not.toContainText("From");
+  await expect(metrics.locator("div").filter({ hasText: "Left to log" })).toContainText("100 h 00 min");
+});
