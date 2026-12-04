@@ -85,6 +85,10 @@ test("each month shows its requirement and carry-over", async ({ page, context }
   await expect(december.locator(".requirement-badge")).toHaveAttribute("data-status", "inProgress");
   await expect(december.locator(".requirement-count")).toContainText("50");
   await expect(december.locator(".requirement-note")).toHaveText("Includes 10 h from November. 50 h to go.");
+  await expect(page.locator('.chart-column[data-current="true"] .chart-value')).toHaveText("40 h so far");
+  await expect(page.locator(".chart-column[data-current]")).toHaveCount(1);
+  await expect(page.locator(".chart-scale > span")).toHaveText(["150 h", "125 h", "100 h", "75 h", "50 h", "25 h", "0 h"]);
+  await expect(page.locator(".chart-guides > i")).toHaveCount(7);
   await page.setViewportSize({ width: 1440, height: 950 });
   await page.screenshot({ path: "test-results/design/requirements-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });

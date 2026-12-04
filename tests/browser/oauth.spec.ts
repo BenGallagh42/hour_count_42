@@ -20,7 +20,7 @@ test("reconnects through the real callback with a nearly expired provider token"
   page.on("pageerror", error => errors.push(error.message));
   await authorizeAtFixture(page);
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Appearance", exact: true }).selectOption("dark");
+  await page.getByRole("radiogroup", { name: "Appearance", exact: true }).getByRole("radio", { name: "Dark", exact: true }).check();
   await page.getByRole("link", { name: "Sign in with 42", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your logtime", exact: true })).toBeVisible();
   await expect(page.locator(".total-duration")).toContainText("0 h 00 min");
@@ -31,7 +31,7 @@ test("reconnects through the real callback with a nearly expired provider token"
   await page.reload();
   await expect(page.getByRole("heading", { name: "Your logtime", exact: true })).toBeVisible();
   await expect(page.locator(".total-duration")).toContainText("0 h 00 min");
-  await expect(page.getByRole("combobox", { name: "Appearance", exact: true })).toHaveValue("dark");
+  await expect(page.getByRole("radiogroup", { name: "Appearance", exact: true }).getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
   expect(errors).toEqual([]);
 });
 
