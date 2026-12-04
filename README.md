@@ -73,3 +73,7 @@ npm run test:browser
 ```
 
 Les tests couvrent les limites de mois, changements d’heure, secondes cumulées, sessions en cours, chevauchements, pagination, erreurs de quota, chiffrement, OAuth et isolation entre utilisateurs. Les tests navigateur vérifient également le rendu mobile, le vrai formulaire de déconnexion et le parcours login → callback → cookie → tableau de bord, y compris avec un jeton presque expiré. Playwright charge une simulation de 42 uniquement dans son serveur local de test ; elle n’est pas activée en production. Une connexion avec de vraies clés 42 est nécessaire pour valider l’accès réel.
+
+## Licence
+
+MIT, voir [LICENSE](LICENSE).
