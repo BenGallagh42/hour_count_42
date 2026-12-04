@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createSession } from "../../src/lib/session";
 
 const asOf = "2026-12-15T03:00:00.000Z";
-const ownHours: Record<string, number> = { "2026-09": 150, "2026-10": 130, "2026-11": 80, "2026-12": 40 };
+const ownHours: Record<string, number> = { "2026-08": 20, "2026-09": 150, "2026-10": 130, "2026-11": 80, "2026-12": 40 };
 
 async function signIn(context: BrowserContext) {
   const value = await createSession({ userId: 42, login: "student42", accessToken: "fixture-token",
@@ -145,4 +145,13 @@ test("another student's logtime has no requirement lines", async ({ page, contex
   await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("20 h 00 min");
   await expect(page.locator(".requirement-badge")).toHaveCount(0);
   await expect(page.locator(".requirement-note")).toHaveCount(0);
+});
+
+test("months before September 2026 show no requirement", async ({ page, context }) => {
+  await signIn(context);
+  await mockLogtime(page, "2026-08");
+  await page.goto("/");
+  await expect(row(page, "August 2026")).toBeVisible();
+  await expect(row(page, "August 2026").locator(".requirement-badge")).toHaveCount(0);
+  await expect(row(page, "September 2026").locator(".requirement-badge")).toHaveAttribute("data-status", "met");
 });

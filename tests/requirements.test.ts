@@ -60,3 +60,10 @@ test("whole minutes are used as shown", () => {
   assert.equal(october.logged, 6001);
   assert.equal(october.carriedOut, 1);
 });
+
+test("French carry-over notes agree in number", async () => {
+  const { messages } = await import("../src/lib/i18n");
+  assert.equal(messages.fr.includes("1 h", "octobre", 60), "Dont 1 h reportée d’octobre.");
+  assert.equal(messages.fr.includes("1 h 30 min", "novembre", 90), "Dont 1 h 30 min reportée de novembre.");
+  assert.equal(messages.fr.includes("30 h", "août", 1800), "Dont 30 h reportées d’août.");
+});

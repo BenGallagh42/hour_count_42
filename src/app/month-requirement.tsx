@@ -47,7 +47,7 @@ export default function MonthRequirementCell({ requirement, monthName, locale, o
   const previous = new Intl.DateTimeFormat(intlLocales[locale], { month: "long", timeZone: "UTC" })
     .format(new Date(`${adjacentMonth(requirement.month, -1)}-01T12:00:00Z`));
   const note = [
-    carriedIn > 0 && t.includes(hoursText(carriedIn), previous),
+    carriedIn > 0 && t.includes(hoursText(carriedIn), previous, carriedIn),
     status === "inProgress" && t.toGo(hoursText(missing)),
     status === "short" && t.shortBy(hoursText(missing)),
   ].filter(Boolean).join(" ");

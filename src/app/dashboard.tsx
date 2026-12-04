@@ -100,9 +100,9 @@ export default function Dashboard({ userId, login, locale, theme }: { userId: nu
   }
 
   const result = data && data.user.login === targetLogin && data.startMonth === requestStart && data.timeZone === timeZone ? data : null;
-  // Required hours are personal: they appear only on your own logtime.
+  // Required hours are personal: they appear only on your own logtime, from the first month the app tracks.
   const requirements: Requirements | undefined = result && isOwnLogtime && book ? {
-    byMonth: Object.fromEntries(applyRequirements(result.months, month => settingsForMonth(book, month).targetMinutes,
+    byMonth: Object.fromEntries(applyRequirements(result.months.filter(month => month.month >= START_MONTH), month => settingsForMonth(book, month).targetMinutes,
       currentMonth(result.timeZone, new Date(result.asOf))).map(item => [item.month, item])),
     save: (month, targetMinutes) => saveMonth(month, updatedMonth(book[month], { ...settingsForMonth(book, month), targetMinutes }, false)),
   } : undefined;
