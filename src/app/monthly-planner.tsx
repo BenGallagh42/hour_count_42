@@ -5,12 +5,13 @@ import { messages, type ApiErrorCode, type Locale } from "@/lib/i18n";
 import { currentMonth, isValidStartMonth, preferredTimeZone } from "@/lib/period";
 import { adjacentMonth } from "@/lib/planner";
 import { plannerCopy } from "@/lib/planner-copy";
-import { readMonthPlan, readPlanBook, settingsForMonth, updatedMonth, type PlanBook, type PlanSettings } from "@/lib/planner-settings";
+import { plannerStoragePrefix, settingsForMonth, updatedMonth, type PlanSettings } from "@/lib/planner-settings";
 import type { ThemePreference } from "@/lib/theme";
 import type { LogtimeResult } from "@/lib/user-search";
 import PlanEditor from "./plan-editor";
 import PlanSchedule from "./plan-schedule";
 import SiteHeader from "./site-header";
+import { usePlanBook } from "./use-plan-book";
 import { Icon, monthLabel } from "./ui";
 
 type Progress = { key: string } & (
@@ -54,16 +55,14 @@ export default function MonthlyPlanner({ userId, login, locale, theme }: {
   userId: number; login: string; locale: Locale; theme: ThemePreference;
 }) {
   const common = messages[locale], t = plannerCopy[locale];
-  const storagePrefix = `logtime42_planner_v1_${userId}_`;
-  const [book, setBook] = useState<PlanBook | null>(null);
+  const storagePrefix = plannerStoragePrefix(userId);
+  const { book, saveMonth } = usePlanBook(userId);
   const [timeZone, setTimeZone] = useState("");
   const [now, setNow] = useState<Date | null>(null);
   const [selection, setSelection] = useState("");
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    try { setBook(readPlanBook(localStorage, storagePrefix)); }
-    catch { setBook({}); }
     try {
       const viewed = sessionStorage.getItem(storagePrefix + "view");
       if (viewed && isValidStartMonth(viewed)) setSelection(viewed);
@@ -71,18 +70,6 @@ export default function MonthlyPlanner({ userId, login, locale, theme }: {
     setTimeZone(preferredTimeZone());
     function tick() { setNow(new Date()); }
     function sync(event: StorageEvent) {
-      if (event.key === null) setBook({});
-      if (event.key?.startsWith(storagePrefix)) {
-        const month = event.key.slice(storagePrefix.length);
-        if (!isValidStartMonth(month)) return;
-        const plan = readMonthPlan(event.newValue);
-        setBook(current => {
-          const next = { ...current };
-          if (plan) next[month] = plan;
-          else delete next[month];
-          return next;
-        });
-      }
       if (event.key === "logtime42_timezone" || event.key === null) setTimeZone(preferredTimeZone());
     }
     tick();
@@ -110,11 +97,7 @@ export default function MonthlyPlanner({ userId, login, locale, theme }: {
   }
 
   function save(settings: PlanSettings, future: boolean) {
-    // One storage entry per account and month keeps independent edits in other tabs intact.
-    const plan = updatedMonth(book?.[month], settings, future);
-    setBook(current => ({ ...current, [month]: plan }));
-    try { localStorage.setItem(storagePrefix + month, JSON.stringify(plan)); return true; }
-    catch { return false; }
+    return saveMonth(month, updatedMonth(book?.[month], settings, future));
   }
 
   return <>
