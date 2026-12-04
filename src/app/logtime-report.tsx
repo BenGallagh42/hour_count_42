@@ -4,10 +4,16 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { intlLocales, messages, type Locale } from "@/lib/i18n";
 import type { LogtimeResult } from "@/lib/user-search";
 import { currentMonth } from "@/lib/period";
+import type { MonthRequirement } from "@/lib/requirements";
+import MonthRequirementCell from "./month-requirement";
 import MonthChart from "./month-chart";
 import { Duration, Icon, monthLabel } from "./ui";
 
-export default function LogtimeReport({ result, locale, onRefresh }: { result: LogtimeResult; locale: Locale; onRefresh: () => void }) {
+export type Requirements = { byMonth: Record<string, MonthRequirement>; save: (month: string, targetMinutes: number) => boolean };
+
+export default function LogtimeReport({ result, locale, onRefresh, requirements }: {
+  result: LogtimeResult; locale: Locale; onRefresh: () => void; requirements?: Requirements;
+}) {
   const t = messages[locale];
   const [activeMonth, setActiveMonth] = useState<string | null>(null);
   const [scrollState, setScrollState] = useState<"more" | "end" | null>(null);
@@ -43,10 +49,15 @@ export default function LogtimeReport({ result, locale, onRefresh }: { result: L
         <div className="section-heading"><h2 id="breakdown-title">{t.breakdown}</h2><span>{result.months.length} {result.months.length === 1 ? t.monthCount : t.monthsCount}</span></div>
         <div className="month-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label={t.scrollMonths}>
           <table><caption className="sr-only">{t.tableCaption}</caption><thead className="sr-only"><tr><th scope="col">{t.month}</th><th scope="col">{t.connectionTime}</th></tr></thead>
-            <tbody>{result.months.slice().reverse().map(month => <tr key={month.month} data-active={month.month === activeMonth}>
-              <th scope="row"><span className="month-name">{monthLabel(month.month, locale)}</span>{month.month === snapshotMonth && <span className="current-month">{t.currentMonth}</span>}</th>
-              <td><Duration minutes={month.minutes} /><div className="month-meter" aria-hidden="true"><span style={{ "--bar-width": `${month.milliseconds / maxTime * 100}%` } as CSSProperties} /></div></td>
-            </tr>)}</tbody>
+            <tbody>{result.months.slice().reverse().map(month => {
+              const requirement = requirements?.byMonth[month.month];
+              return <tr key={month.month} data-active={month.month === activeMonth}>
+                <th scope="row"><span className="month-name">{monthLabel(month.month, locale)}</span>{month.month === snapshotMonth && !requirement && <span className="current-month">{t.currentMonth}</span>}</th>
+                <td>{requirement && requirements ? <MonthRequirementCell requirement={requirement} monthName={monthLabel(month.month, locale)} locale={locale}
+                  onSave={minutes => requirements.save(month.month, minutes)} /> : <><Duration minutes={month.minutes} />
+                  <div className="month-meter" aria-hidden="true"><span style={{ "--bar-width": `${month.milliseconds / maxTime * 100}%` } as CSSProperties} /></div></>}</td>
+              </tr>;
+            })}</tbody>
           </table>
           {result.months.length === 0 && <p className="empty">{t.empty}</p>}
         </div>

@@ -53,3 +53,96 @@ test("own logtime is fetched from October 2026 but shown from the chosen month",
   expect(requests.at(-1)?.get("start")).toBe("2026-12");
   expect(requests.at(-1)?.get("login")).toBe("other-user");
 });
+
+const row = (page: Page, month: string) => page.locator(".month-scroll tbody tr").filter({ has: page.locator(".month-name", { hasText: month }) });
+
+async function openOwnReport(page: Page, context: BrowserContext) {
+  await signIn(context);
+  const requests = await mockLogtime(page, "2026-09");
+  await page.goto("/");
+  await expect(row(page, "September 2026")).toBeVisible();
+  return requests;
+}
+
+async function changeRequirement(page: Page, month: string, hours: string, minutes = "0") {
+  await page.getByRole("button", { name: `Change required hours for ${month}` }).click();
+  const form = page.getByRole("form", { name: `Required hours, ${month}` });
+  await form.getByLabel("Hours", { exact: true }).fill(hours);
+  await form.getByLabel("Minutes", { exact: true }).fill(minutes);
+  await form.getByLabel("Hours", { exact: true }).press("Enter");
+}
+
+test("each month shows its requirement and carry-over", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  const september = row(page, "September 2026"), november = row(page, "November 2026"), december = row(page, "December 2026");
+  await expect(september.locator(".requirement-badge")).toHaveAttribute("data-status", "met");
+  await expect(september.locator(".requirement-count")).toContainText("150");
+  await expect(september.locator(".requirement-edit")).toContainText("/ 100 h");
+  await expect(september.locator(".requirement-note")).toHaveCount(0);
+  await expect(november.locator(".requirement-badge")).toHaveAttribute("data-status", "met");
+  await expect(november.locator(".requirement-count")).toContainText("110");
+  await expect(november.locator(".requirement-note")).toHaveText("Includes 30 h from October.");
+  await expect(december.locator(".requirement-badge")).toHaveAttribute("data-status", "inProgress");
+  await expect(december.locator(".requirement-count")).toContainText("50");
+  await expect(december.locator(".requirement-note")).toHaveText("Includes 10 h from November. 50 h to go.");
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.screenshot({ path: "test-results/design/requirements-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await december.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/design/requirements-mobile.png", fullPage: true });
+  await page.getByRole("button", { name: "Français", exact: true }).click();
+  await expect(row(page, "novembre 2026").locator(".requirement-note")).toHaveText("Dont 30 h reportées d’octobre.");
+  await expect(row(page, "décembre 2026").locator(".requirement-note")).toHaveText("Dont 10 h reportées de novembre. Encore 50 h à faire.");
+});
+
+test("changing a past requirement updates later months and persists", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  await changeRequirement(page, "November 2026", "85");
+  await expect(row(page, "November 2026").locator(".requirement-edit")).toContainText("/ 85 h");
+  await expect(row(page, "December 2026").locator(".requirement-note")).toHaveText("Includes 25 h from November. 35 h to go.");
+  await expect(page.getByRole("button", { name: "Change required hours for November 2026" })).toBeFocused();
+  await page.reload();
+  await expect(row(page, "November 2026").locator(".requirement-edit")).toContainText("/ 85 h");
+});
+
+test("the current month's requirement is the planner's target", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  await changeRequirement(page, "December 2026", "90");
+  await expect(row(page, "December 2026").locator(".requirement-edit")).toContainText("/ 90 h");
+  await page.getByRole("link", { name: "Monthly planner" }).click();
+  await expect(page.getByLabel("Hours", { exact: true })).toHaveValue("90");
+});
+
+test("invalid input is refused", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  await changeRequirement(page, "November 2026", "80", "60");
+  const form = page.getByRole("form", { name: "Required hours, November 2026" });
+  await expect(form.getByRole("alert")).toHaveText("Enter whole hours and minutes, with minutes between 0 and 59.");
+  await form.getByLabel("Minutes", { exact: true }).fill("0");
+  await form.getByLabel("Hours", { exact: true }).fill("");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  await form.getByLabel("Hours", { exact: true }).press("Escape");
+  await expect(form).toHaveCount(0);
+  await expect(row(page, "November 2026").locator(".requirement-edit")).toContainText("/ 100 h");
+  expect(await page.evaluate(() => localStorage.getItem("logtime42_planner_v1_42_2026-11"))).toBeNull();
+});
+
+test("without browser storage the change lasts for the visit", async ({ page, context }) => {
+  await signIn(context);
+  await mockLogtime(page, "2026-09");
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException("blocked", "QuotaExceededError"); }; });
+  await page.goto("/");
+  await changeRequirement(page, "November 2026", "85");
+  await expect(row(page, "November 2026").locator(".requirement-edit")).toContainText("/ 85 h");
+  await expect(row(page, "November 2026").getByRole("status")).toHaveText("Updated for this visit. Browser storage is unavailable.");
+});
+
+test("another student's logtime has no requirement lines", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  await page.getByRole("searchbox").fill("other-user");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("20 h 00 min");
+  await expect(page.locator(".requirement-badge")).toHaveCount(0);
+  await expect(page.locator(".requirement-note")).toHaveCount(0);
+});

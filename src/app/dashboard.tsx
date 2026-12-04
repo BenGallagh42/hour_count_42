@@ -5,14 +5,16 @@ import { normalizeLogin, type LogtimeResult } from "@/lib/user-search";
 import { intlLocales, messages, type ApiErrorCode, type Locale } from "@/lib/i18n";
 import { sliceFrom } from "@/lib/logtime";
 import { currentMonth, isValidStartMonth, MIN_MONTH, preferredTimeZone, START_MONTH } from "@/lib/period";
-import { CARRY_OVER_START } from "@/lib/requirements";
+import { settingsForMonth, updatedMonth } from "@/lib/planner-settings";
+import { applyRequirements, CARRY_OVER_START } from "@/lib/requirements";
 import type { ThemePreference } from "@/lib/theme";
 
 import { Icon } from "./ui";
 import SiteHeader from "./site-header";
-import LogtimeReport from "./logtime-report";
+import LogtimeReport, { type Requirements } from "./logtime-report";
+import { usePlanBook } from "./use-plan-book";
 
-export default function Dashboard({ login, locale, theme }: { login: string; locale: Locale; theme: ThemePreference }) {
+export default function Dashboard({ userId, login, locale, theme }: { userId: number; login: string; locale: Locale; theme: ThemePreference }) {
   const t = messages[locale];
   const [targetLogin, setTargetLogin] = useState(login);
   const [searchInput, setSearchInput] = useState("");
@@ -26,6 +28,7 @@ export default function Dashboard({ login, locale, theme }: { login: string; loc
   const [expired, setExpired] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
+  const { book, saveMonth } = usePlanBook(userId);
   // Carry-over needs every month since it started, even when a later month is shown.
   const requestStart = isOwnLogtime && startMonth > CARRY_OVER_START ? CARRY_OVER_START : startMonth;
   const latestMonth = timeZone ? currentMonth(timeZone) : START_MONTH;
@@ -97,6 +100,12 @@ export default function Dashboard({ login, locale, theme }: { login: string; loc
   }
 
   const result = data && data.user.login === targetLogin && data.startMonth === requestStart && data.timeZone === timeZone ? data : null;
+  // Required hours are personal: they appear only on your own logtime.
+  const requirements: Requirements | undefined = result && isOwnLogtime && book ? {
+    byMonth: Object.fromEntries(applyRequirements(result.months, month => settingsForMonth(book, month).targetMinutes,
+      currentMonth(result.timeZone, new Date(result.asOf))).map(item => [item.month, item])),
+    save: (month, targetMinutes) => saveMonth(month, updatedMonth(book[month], { ...settingsForMonth(book, month), targetMinutes }, false)),
+  } : undefined;
   return <>
     <SiteHeader locale={locale} theme={theme} login={login} search={
       <form className="user-search" role="search" onSubmit={event => { event.preventDefault(); searchUser(); }}>
@@ -135,7 +144,7 @@ export default function Dashboard({ login, locale, theme }: { login: string; loc
               <div className="loading-status" role="status"><span className="spinner" aria-hidden="true" /><div><p>{t.fetching}</p><span>{t.fetchingFor} @{targetLogin}. {t.loadingHint}</span></div></div>
             </div>}
             {error && <div className="error-panel" role="alert"><Icon name="info" /><h2>{t.errorTitle}</h2><p>{t.apiErrors[error]}</p>{expired ? <a className="primary-button" href="/api/auth/login">{t.reconnect}<Icon name="arrow" /></a> : <button className="secondary-button" onClick={() => setRefresh(n => n + 1)}><Icon name="refresh" />{t.retry}</button>}</div>}
-            {result && !loading && <LogtimeReport result={sliceFrom(result, startMonth)} locale={locale} onRefresh={() => setRefresh(n => n + 1)} />}
+            {result && !loading && <LogtimeReport result={sliceFrom(result, startMonth)} requirements={requirements} locale={locale} onRefresh={() => setRefresh(n => n + 1)} />}
           </div>
           <div className="timezone-row"><div className="timezone-field"><label htmlFor="timezone"><Icon name="globe" /><span className="sr-only">{t.timezone}</span></label><select id="timezone" value={timeZone} onChange={event => changeTimeZone(event.target.value)} disabled={!timeZone}>{!timeZone && <option>{t.loading}</option>}{zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}</select></div><p>{t.timezoneHint}</p></div>
         </div>

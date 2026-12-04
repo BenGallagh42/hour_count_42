@@ -8,6 +8,8 @@ Le mois et l’année de départ se choisissent dans le tableau de bord. Le calc
 
 Après connexion, le champ de recherche accepte le **login 42 exact** d’un autre utilisateur (avec ou sans `@`). Le total et le détail mensuel utilisent la période et le fuseau déjà choisis. **Mon logtime / My logtime** revient au compte connecté. Les recherches partent à la validation du formulaire ; les logins recherchés ne sont pas mémorisés après rechargement. Les erreurs d’utilisateur introuvable ou d’accès refusé sont affichées explicitement.
 
+Sur ton propre logtime, chaque mois affiche ses **heures requises** (100 h par défaut) et un badge : vert s’il est atteint, rouge s’il ne l’est pas, neutre tant qu’il est en cours. Clique sur « / 100 h » pour modifier les heures requises d’un mois ; c’est la même valeur que dans le planning mensuel, conservée dans le navigateur pour ton compte. Depuis **octobre 2026**, les heures en plus d’un mois comptent pour le suivant, et ainsi de suite tant qu’il en reste ; un mois incomplet remet ce report à zéro, sans dette pour le mois d’après. Par exemple, avec 100 h requises : 130 h en octobre laissent 30 h pour novembre ; 80 h en novembre font 110 h, il reste 10 h pour décembre ; 95 h en décembre font 105 h, il reste 5 h ; 90 h en janvier font 95 h, il manque 5 h. Pour ce calcul, le logtime est toujours récupéré depuis octobre 2026, même si tu choisis un mois de départ plus tardif. Rien de tout cela n’apparaît sur le logtime d’un autre login.
+
 ## Configuration sur Vercel
 
 1. Importe ce dépôt GitHub dans Vercel. Le framework **Next.js** est détecté automatiquement ; conserve les commandes par défaut. Utilise Node.js **22 ou 24**.
