@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { normalizeLogin, type LogtimeResult } from "@/lib/user-search";
 import { intlLocales, messages, type ApiErrorCode, type Locale } from "@/lib/i18n";
+import { sliceFrom } from "@/lib/logtime";
 import { currentMonth, isValidStartMonth, MIN_MONTH, preferredTimeZone, START_MONTH } from "@/lib/period";
+import { CARRY_OVER_START } from "@/lib/requirements";
 import type { ThemePreference } from "@/lib/theme";
 
 import { Icon } from "./ui";
@@ -24,6 +26,8 @@ export default function Dashboard({ login, locale, theme }: { login: string; loc
   const [expired, setExpired] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
+  // Carry-over needs every month since it started, even when a later month is shown.
+  const requestStart = isOwnLogtime && startMonth > CARRY_OVER_START ? CARRY_OVER_START : startMonth;
   const latestMonth = timeZone ? currentMonth(timeZone) : START_MONTH;
   const latestYear = Number(latestMonth.slice(0, 4));
   const years = Array.from({ length: latestYear - Number(MIN_MONTH.slice(0, 4)) + 1 }, (_, index) => String(latestYear - index));
@@ -46,7 +50,7 @@ export default function Dashboard({ login, locale, theme }: { login: string; loc
     if (!timeZone) return;
     const controller = new AbortController();
     setLoading(true); setError(null); setExpired(false); setData(null);
-    const query = new URLSearchParams({ timezone: timeZone, start: startMonth });
+    const query = new URLSearchParams({ timezone: timeZone, start: requestStart });
     if (targetLogin !== login) query.set("login", targetLogin);
     fetch(`/api/logtime?${query}`, { signal: controller.signal, cache: "no-store" })
       .then(async response => {
@@ -61,7 +65,7 @@ export default function Dashboard({ login, locale, theme }: { login: string; loc
       .catch(() => { if (!controller.signal.aborted) setError("load"); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [timeZone, startMonth, targetLogin, login, refresh]);
+  }, [timeZone, requestStart, targetLogin, login, refresh]);
 
   function searchUser() {
     const normalized = normalizeLogin(searchInput);
@@ -92,7 +96,7 @@ export default function Dashboard({ login, locale, theme }: { login: string; loc
     try { localStorage.setItem("logtime42_timezone", value); } catch { /* Storage is optional. */ }
   }
 
-  const result = data && data.user.login === targetLogin && data.startMonth === startMonth && data.timeZone === timeZone ? data : null;
+  const result = data && data.user.login === targetLogin && data.startMonth === requestStart && data.timeZone === timeZone ? data : null;
   return <>
     <SiteHeader locale={locale} theme={theme} login={login} search={
       <form className="user-search" role="search" onSubmit={event => { event.preventDefault(); searchUser(); }}>
@@ -131,7 +135,7 @@ export default function Dashboard({ login, locale, theme }: { login: string; loc
               <div className="loading-status" role="status"><span className="spinner" aria-hidden="true" /><div><p>{t.fetching}</p><span>{t.fetchingFor} @{targetLogin}. {t.loadingHint}</span></div></div>
             </div>}
             {error && <div className="error-panel" role="alert"><Icon name="info" /><h2>{t.errorTitle}</h2><p>{t.apiErrors[error]}</p>{expired ? <a className="primary-button" href="/api/auth/login">{t.reconnect}<Icon name="arrow" /></a> : <button className="secondary-button" onClick={() => setRefresh(n => n + 1)}><Icon name="refresh" />{t.retry}</button>}</div>}
-            {result && !loading && <LogtimeReport result={result} locale={locale} onRefresh={() => setRefresh(n => n + 1)} />}
+            {result && !loading && <LogtimeReport result={sliceFrom(result, startMonth)} locale={locale} onRefresh={() => setRefresh(n => n + 1)} />}
           </div>
           <div className="timezone-row"><div className="timezone-field"><label htmlFor="timezone"><Icon name="globe" /><span className="sr-only">{t.timezone}</span></label><select id="timezone" value={timeZone} onChange={event => changeTimeZone(event.target.value)} disabled={!timeZone}>{!timeZone && <option>{t.loading}</option>}{zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}</select></div><p>{t.timezoneHint}</p></div>
         </div>

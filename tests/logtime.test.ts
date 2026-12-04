@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calculateLogtime, type Location } from "../src/lib/logtime";
+import { calculateLogtime, type Location, sliceFrom } from "../src/lib/logtime";
 
 const at = (begin_at: string, end_at: string | null): Location => ({ begin_at, end_at });
 const calculate = (locations: Location[], now = "2026-11-30T12:00:00Z", timeZone = "UTC") =>
@@ -111,4 +111,18 @@ test("resolves each calendar month independently when the starting month skips m
   ], { startMonth: "2017-10", now: new Date("2017-11-01T05:00:00Z"), timeZone: "America/Asuncion" });
   assert.deepEqual(result.months.map(m => [m.month, m.minutes]), [["2017-10", 0], ["2017-11", 60]]);
   assert.equal(result.totalMinutes, 60);
+});
+
+test("slicing a longer period equals calculating from the later month", () => {
+  const locations = [
+    at("2026-10-03T08:00:00.400Z", "2026-10-03T17:30:00Z"),
+    at("2026-11-30T20:00:00Z", "2026-12-01T03:15:20.700Z"),
+    at("2026-12-02T09:00:00Z", "2026-12-02T09:00:40Z"),
+    at("2026-12-02T09:00:10Z", "2026-12-02T09:01:30Z"),
+    at("2026-12-14T23:00:00Z", null),
+  ];
+  const options = { timeZone: "Asia/Bangkok", now: new Date("2026-12-15T03:00:00Z") };
+  const longer = calculateLogtime(locations, { ...options, startMonth: "2026-10" });
+  assert.deepEqual(sliceFrom(longer, "2026-12"), calculateLogtime(locations, { ...options, startMonth: "2026-12" }));
+  assert.deepEqual(sliceFrom(longer, "2026-10"), longer);
 });
