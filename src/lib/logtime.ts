@@ -71,3 +71,10 @@ export function calculateLogtime(
   const totalMilliseconds = months.reduce((sum, month) => sum + month.milliseconds, 0);
   return { months, startMonth, totalMilliseconds, totalMinutes: Math.floor(totalMilliseconds / 60_000), timeZone, asOf: now.toISOString(), hasActiveSession };
 }
+
+/** The same result as calculating from a later start month: totals add the exact milliseconds of the kept months. */
+export function sliceFrom<T extends Logtime>(result: T, startMonth: string): T {
+  const months = result.months.filter(month => month.month >= startMonth);
+  const totalMilliseconds = months.reduce((sum, month) => sum + month.milliseconds, 0);
+  return { ...result, months, startMonth, totalMilliseconds, totalMinutes: Math.floor(totalMilliseconds / 60_000) };
+}

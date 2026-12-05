@@ -5,7 +5,7 @@ export const intlLocales = { en: "en-GB", fr: "fr-FR" };
 
 const en = {
   workspace: "Workspace", reportTab: "Logtime", plannerTab: "Monthly planner",
-  plannerIntro: "Set a monthly target and spread your remaining hours across the days you go to campus.",
+  plannerIntro: "Set your required hours and spread what’s left across the days you go to campus.",
   description: "Your hours at 42, with a total and monthly breakdown for your chosen period.",
   home: "42 Logtime, home", language: "Language", logout: "Sign out",
   appearance: "Appearance", themeNames: { system: "System", light: "Light", dark: "Dark" },
@@ -38,6 +38,13 @@ const en = {
   calculationFirst: "Time logged on 42 computers is added up, then displayed in whole minutes. Sessions spanning two months are split using the selected time zone. Overlapping sessions are counted only once.",
   calculationSecond: "An ongoing session is counted up to the last refresh. Results depend on the history provided by 42. Choose your campus time zone to match its calendar months.",
   calculationTotal: "The total is calculated before rounding to whole minutes, so it may differ slightly from the sum of the displayed monthly values.",
+  requiredHours: "Required hours", required: "Required", changeRequired: "Change required hours for",
+  hoursLabel: "Hours", minutesLabel: "Minutes", save: "Save", cancel: "Cancel", hoursCounted: "h counted",
+  requirementStatus: { met: "met", short: "not met", inProgress: "in progress" },
+  includes: (hours: string, month: string, _minutes: number) => `Includes ${hours} from ${month}.`,
+  toGo: (hours: string) => `${hours} to go.`, shortBy: (hours: string) => `${hours} short.`,
+  invalidRequired: "Enter whole hours and minutes, with minutes between 0 and 59.",
+  requirementTemporary: "Updated for this visit. Browser storage is unavailable.",
   authErrors: {
     state: "This sign-in request has expired. Please try again.",
     denied: "Sign-in was cancelled. Authorize access to see your hours.",
@@ -65,7 +72,7 @@ const en = {
 
 const fr: typeof en = {
   workspace: "Espace personnel", reportTab: "Logtime", plannerTab: "Planning mensuel",
-  plannerIntro: "Fixe ton objectif du mois et répartis les heures restantes sur tes jours de présence au campus.",
+  plannerIntro: "Indique tes heures requises et répartis le reste sur tes jours de présence au campus.",
   description: "Tes heures de connexion à 42, avec le total et le détail mensuel sur la période de ton choix.",
   home: "42 Logtime, accueil", language: "Langue", logout: "Se déconnecter",
   appearance: "Apparence", themeNames: { system: "Système", light: "Clair", dark: "Sombre" },
@@ -98,6 +105,13 @@ const fr: typeof en = {
   calculationFirst: "Les durées des connexions aux postes 42 sont additionnées, puis affichées en minutes complètes. Une session à cheval sur deux mois est répartie selon le fuseau choisi. Les sessions qui se chevauchent ne sont comptées qu’une fois.",
   calculationSecond: "Une connexion en cours est comptée jusqu’à la dernière actualisation. Les résultats dépendent de l’historique fourni par 42. Choisis le fuseau de ton campus pour retrouver ses mois calendaires.",
   calculationTotal: "Le total est calculé avant l’arrondi en minutes complètes : il peut donc légèrement différer de la somme des valeurs mensuelles affichées.",
+  requiredHours: "Heures requises", required: "Requises", changeRequired: "Modifier les heures requises de",
+  hoursLabel: "Heures", minutesLabel: "Minutes", save: "Enregistrer", cancel: "Annuler", hoursCounted: "h comptées",
+  requirementStatus: { met: "atteint", short: "non atteint", inProgress: "en cours" },
+  includes: (hours: string, month: string, minutes: number) => `Dont ${hours} reportée${minutes >= 120 ? "s" : ""} ${/^[aeiou]/.test(month) ? "d’" : "de "}${month}.`,
+  toGo: (hours: string) => `Encore ${hours} à faire.`, shortBy: (hours: string) => `Il manque ${hours}.`,
+  invalidRequired: "Saisis des heures et des minutes entières, avec des minutes comprises entre 0 et 59.",
+  requirementTemporary: "Modifié pour cette visite. Le stockage du navigateur est indisponible.",
   authErrors: {
     state: "Cette demande de connexion a expiré. Tu peux réessayer.",
     denied: "La connexion a été annulée. Autorise l’accès pour voir tes heures.",

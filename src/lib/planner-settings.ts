@@ -1,8 +1,10 @@
 import { isValidStartMonth } from "./period";
 
 export type PlanSettings = { targetMinutes: number; weekdays: number[] };
-type MonthPlan = { settings: PlanSettings; future?: PlanSettings };
+export type MonthPlan = { settings: PlanSettings; future?: PlanSettings };
 export type PlanBook = Record<string, MonthPlan>;
+
+export const plannerStoragePrefix = (userId: number) => `logtime42_planner_v1_${userId}_`;
 
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 const initialSettings: PlanSettings = { targetMinutes: 6000, weekdays: [1, 2, 3, 4, 5] };

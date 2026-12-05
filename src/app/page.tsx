@@ -34,7 +34,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
       <a className="skip-link" href="#main-content">{t.skip}</a>
       {session ? (planner
         ? <MonthlyPlanner key={session.userId} userId={session.userId} login={session.login} locale={locale} theme={theme} />
-        : <Dashboard login={session.login} locale={locale} theme={theme} />) : <>
+        : <Dashboard userId={session.userId} login={session.login} locale={locale} theme={theme} />) : <>
         <SiteHeader locale={locale} theme={theme} />
         <main id="main-content" tabIndex={-1}>
         <section className="login-panel">

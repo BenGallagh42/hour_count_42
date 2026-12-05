@@ -404,3 +404,28 @@ tr[data-active="true"] .month-name { color: var(--accent); }
   .chart-tooltip .duration, .chart-tooltip .duration-unit { color: CanvasText; }
   .language-switch button[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
+
+/* Required hours on your own monthly breakdown */
+.month-value { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.requirement-badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 3px 2px 8px; background: var(--surface-soft); color: var(--text); white-space: nowrap; }
+.requirement-badge[data-status="met"] { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.requirement-badge[data-status="short"] { color: var(--error); background: var(--error-bg); border-color: var(--error-line); }
+.requirement-count { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-display), sans-serif; font-weight: 650; font-size: .9375rem; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.requirement-count .icon { width: 15px; height: 15px; stroke-width: 2.2; }
+.requirement-edit { display: inline-flex; align-items: center; gap: 3px; min-height: 28px; padding: 0 5px; border: 0; border-radius: 4px; background: none; color: inherit; font-size: .6875rem; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.requirement-edit .icon { width: 12px; height: 12px; }
+.requirement-edit:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.requirement-edit:active { transform: scale(.97); }
+.requirement-meter { display: flex; height: 5px; }
+.requirement-meter > span { border-radius: 0; }
+.requirement-meter > span:first-child { border-radius: 2px 0 0 2px; }
+.requirement-meter > .meter-carried, tr[data-active="true"] .requirement-meter > .meter-carried { background: repeating-linear-gradient(135deg, var(--accent) 0 2px, var(--accent-soft) 2px 4px); }
+.requirement-note, .requirement-temporary { font-size: .6875rem; color: var(--muted); margin: 7px 0 0; line-height: 1.45; }
+.requirement-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; font-size: .75rem; color: var(--muted); }
+.requirement-form .requirement-field { display: inline-flex; align-items: center; gap: 4px; }
+.requirement-form input { width: 3.75rem; height: 32px; border: 1px solid var(--control-line); border-radius: 6px; padding: 0 6px; background: var(--surface); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; }
+.requirement-form input[aria-invalid="true"] { border-color: var(--error); }
+.requirement-form .primary-button { min-height: 32px; padding: 0 12px; font-size: .75rem; }
+.requirement-form .text-button { min-height: 32px; font-size: .75rem; }
+.requirement-error { flex-basis: 100%; color: var(--error); margin: 2px 0 0; font-size: .6875rem; }
+@media (pointer: coarse) { .requirement-edit, .requirement-form input, .requirement-form .primary-button, .requirement-form .text-button { min-height: 44px; } }
