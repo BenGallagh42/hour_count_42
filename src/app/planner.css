@@ -1,17 +1,13 @@
-.workspace-nav { max-width: 1280px; margin-inline: auto; padding-inline: 32px; display: flex; flex-wrap: wrap; gap: 24px; }
-.workspace-nav a { padding: 7px 0 10px; border-bottom: 2px solid transparent; font-size: .875rem; color: var(--muted); }
-.workspace-nav a[aria-current="page"] { color: var(--accent); border-color: currentColor; font-weight: 600; }
-.workspace-nav a:hover { color: var(--accent); }
 .plan-intro, .plan-calendar-heading p { color: var(--muted); font-size: .875rem; }
 .plan-intro { margin-top: 8px; max-width: 56ch; }
 .plan-period, .plan-month-nav { display: flex; align-items: center; gap: 8px; }
 .plan-period { flex-wrap: wrap; justify-content: flex-end; }
-.plan-month-nav { justify-content: space-between; border: 1px solid var(--control-line); background: var(--surface); border-radius: var(--radius-control); }
+.plan-month-nav { justify-content: space-between; border: var(--border) solid var(--control-line); background: var(--surface); border-radius: var(--radius-control); }
 .plan-month-nav > span { text-align: center; min-width: 9em; font-size: .875rem; font-weight: 600; }
-.plan-month-nav button { background: transparent; border: 0; border-radius: 7px; color: var(--accent); min-width: 40px; height: 42px; }
+.plan-month-nav button { background: transparent; border: 0; border-radius: 3px; color: var(--text); min-width: 40px; height: 42px; }
 .plan-month-nav button:hover:not(:disabled) { background: var(--accent-soft); }
 .plan-layout { display: grid; grid-template-columns: minmax(15rem, 17rem) minmax(0, 1fr); align-items: start; gap: 20px; }
-.plan-settings, .plan-progress, .plan-calendar, .plan-placeholder { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-panel); }
+.plan-settings, .plan-progress, .plan-calendar, .plan-placeholder { background: var(--surface); border: var(--border) solid var(--outline); border-radius: var(--radius-panel); }
 .plan-settings { display: grid; gap: 22px; padding: 24px; }
 .plan-settings h2, .plan-calendar h2 { font-size: 1.125rem; }
 .plan-settings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -86,7 +82,6 @@
   .plan-footnote { margin: 0; }
 }
 @media (max-width: 760px) {
-  .workspace-nav { padding-inline: 24px; }
   .plan-period { justify-content: flex-start; }
 }
 @media (max-width: 540px) {
@@ -97,9 +92,7 @@
   .plan-period { flex-direction: row-reverse; justify-content: flex-end; }
   .plan-month-nav { flex-wrap: wrap; }
   .plan-month-nav > span { min-width: 0; }
-  .workspace-nav { column-gap: 18px; }
 }
-@media (max-width: 430px) { .workspace-nav { padding-inline: 16px; } }
 @media (forced-colors: active) {
   .plan-weekdays input:checked + span, .plan-day.campus { outline: 2px solid Highlight; outline-offset: -2px; }
 }

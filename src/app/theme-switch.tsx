@@ -1,13 +1,14 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { messages, type Locale } from "@/lib/i18n";
 import { getTheme, THEME_COOKIE, type ThemePreference } from "@/lib/theme";
 import { Icon } from "./ui";
 
+const options = [["light", "sun"], ["dark", "moon"], ["system", "monitor"]] as const;
+
 export default function ThemeSwitch({ locale, initialTheme }: { locale: Locale; initialTheme: ThemePreference }) {
   const t = messages[locale];
-  const id = useId();
   const [theme, setTheme] = useState(initialTheme);
 
   function changeTheme(value: string) {
@@ -17,11 +18,11 @@ export default function ThemeSwitch({ locale, initialTheme }: { locale: Locale; 
     setTheme(selected);
   }
 
-  return <div className="theme-switch">
-    <label className="sr-only" htmlFor={id}>{t.appearance}</label>
-    <Icon name={theme === "system" ? "monitor" : theme === "dark" ? "moon" : "sun"} />
-    <select id={id} value={theme} onChange={event => changeTheme(event.target.value)} title={`${t.appearance}: ${t.themeNames[theme]}`}>
-      {(["system", "light", "dark"] as const).map(value => <option value={value} key={value}>{t.themeNames[value]}</option>)}
-    </select>
+  // Three visible choices: every option and the current one are readable at a glance.
+  return <div className="theme-switch" role="radiogroup" aria-label={t.appearance}>
+    {options.map(([value, icon]) => <label key={value} title={t.themeNames[value]}>
+      <input type="radio" name="theme" value={value} checked={theme === value} onChange={event => changeTheme(event.target.value)} />
+      <Icon name={icon} /><span className="sr-only">{t.themeNames[value]}</span>
+    </label>)}
   </div>;
 }

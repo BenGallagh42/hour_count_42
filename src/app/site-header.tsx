@@ -10,6 +10,10 @@ export default function SiteHeader({ locale, theme, login, search, view = "repor
   const t = messages[locale];
   return <header className="header"><div className="header-inner">
     <a className="brand" href="/" aria-label={t.home}><span className="brand-number">42</span><span className="brand-word">logtime</span></a>
+    {login && <nav className="workspace-nav" aria-label={t.workspace}>
+      <Link href="/" prefetch={false} aria-current={view === "report" ? "page" : undefined}><Icon name="chart" />{t.reportTab}</Link>
+      <Link href="/?view=planner" prefetch={false} aria-current={view === "planner" ? "page" : undefined}><Icon name="calendar" />{t.plannerTab}</Link>
+    </nav>}
     {search}
     <div className="header-actions">
       <ThemeSwitch locale={locale} initialTheme={theme} />
@@ -19,10 +23,5 @@ export default function SiteHeader({ locale, theme, login, search, view = "repor
         <form action="/api/auth/logout" method="post"><button className="text-button logout-button" type="submit" aria-label={t.logout} title={t.logout}><Icon name="logout" /></button></form>
       </>}
     </div>
-  </div>
-    {login && <nav className="workspace-nav" aria-label={t.workspace}>
-      <Link href="/" prefetch={false} aria-current={view === "report" ? "page" : undefined}>{t.reportTab}</Link>
-      <Link href="/?view=planner" prefetch={false} aria-current={view === "planner" ? "page" : undefined}>{t.plannerTab}</Link>
-    </nav>}
-  </header>;
+  </div></header>;
 }

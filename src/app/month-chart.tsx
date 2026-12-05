@@ -5,8 +5,8 @@ import { intlLocales, messages, type Locale } from "@/lib/i18n";
 import type { MonthTotal } from "@/lib/logtime";
 import { Duration, monthLabel } from "./ui";
 
-export default function MonthChart({ months, locale, onActiveMonthChange }: {
-  months: MonthTotal[]; locale: Locale; onActiveMonthChange?: (month: string | null) => void;
+export default function MonthChart({ months, locale, currentMonth, onActiveMonthChange }: {
+  months: MonthTotal[]; locale: Locale; currentMonth?: string; onActiveMonthChange?: (month: string | null) => void;
 }) {
   const t = messages[locale];
   const tooltipId = useId();
@@ -15,8 +15,10 @@ export default function MonthChart({ months, locale, onActiveMonthChange }: {
   const visibleMonths = months.slice(-12);
   const active = activeIndex === null ? null : visibleMonths[activeIndex];
   const maxHours = Math.max(1, ...visibleMonths.map(month => month.milliseconds / 3_600_000));
-  const step = maxHours <= 4 ? 1 : maxHours <= 20 ? 5 : maxHours <= 100 ? 25 : maxHours <= 300 ? 50 : 100;
+  // One faint guide per step: every 25 h for usual months, wider for very small or very large values.
+  const step = maxHours <= 4 ? 1 : maxHours <= 20 ? 5 : maxHours <= 200 ? 25 : maxHours <= 400 ? 50 : 100;
   const ceiling = Math.ceil(maxHours / step) * step;
+  const ticks = Array.from({ length: ceiling / step + 1 }, (_, index) => ceiling - index * step);
   const number = new Intl.NumberFormat(intlLocales[locale], { maximumFractionDigits: 2 });
 
   useEffect(() => { onActiveMonthChange?.(active?.month ?? null); }, [active?.month, onActiveMonthChange]);
@@ -32,16 +34,16 @@ export default function MonthChart({ months, locale, onActiveMonthChange }: {
   return <div className="month-chart" ref={root}
     onPointerLeave={event => { if (event.pointerType !== "touch" && !root.current?.querySelector(":focus-visible")) setActiveIndex(null); }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setActiveIndex(null); }}>
-    <div className="chart-heading"><h3>{t.overview}</h3><span>{months.length > 12 ? t.latestTwelve : t.connectionTime}</span></div>
+    <div className="chart-heading"><h3 className="sr-only">{t.overview}</h3>{months.length > 12 && <span>{t.latestTwelve}</span>}</div>
     <div className="chart-plot" data-dense={visibleMonths.length > 3}>
-      <div className="chart-scale" aria-hidden="true">{[1, .75, .5, .25, 0].map(ratio => <span key={ratio}>{number.format(ceiling * ratio)} h</span>)}</div>
+      <div className="chart-scale" aria-hidden="true">{ticks.map(value => <span key={value} style={{ bottom: `${value / ceiling * 100}%` }}>{number.format(value)} h</span>)}</div>
       <div className="chart-columns" style={{ "--column-count": Math.max(visibleMonths.length, 1), "--tooltip-left": `${((activeIndex ?? 0) + .5) / Math.max(visibleMonths.length, 1) * 100}%` } as CSSProperties}>
-        <div className="chart-guides" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+        <div className="chart-guides" aria-hidden="true">{ticks.map(value => <i key={value} style={{ bottom: `${value / ceiling * 100}%` }} />)}</div>
         {visibleMonths.map((month, index) => <button type="button" className="chart-column" key={month.month}
           aria-label={`${monthLabel(month.month, locale)}: ${Math.floor(month.minutes / 60)} h ${String(month.minutes % 60).padStart(2, "0")} min`}
           aria-describedby={activeIndex === index ? tooltipId : undefined}
           data-active={activeIndex === index} data-label={index % 3 === 0 || index === visibleMonths.length - 1}
-          data-edge={index === 0 || index === visibleMonths.length - 1}
+          data-edge={index === 0 || index === visibleMonths.length - 1} data-current={month.month === currentMonth || undefined}
           onPointerEnter={event => { if (event.pointerType !== "touch") setActiveIndex(index); }}
           onFocus={() => setActiveIndex(index)} onClick={() => setActiveIndex(index)}
           onKeyDown={event => {
@@ -50,13 +52,13 @@ export default function MonthChart({ months, locale, onActiveMonthChange }: {
             event.preventDefault();
             root.current?.querySelectorAll<HTMLButtonElement>(".chart-column")[Math.max(0, Math.min(visibleMonths.length - 1, next))]?.focus();
           }}>
-          <span className="chart-bar-space" aria-hidden="true"><span className="chart-bar" style={{ height: `${month.milliseconds / 3_600_000 / ceiling * 100}%` }} /></span>
+          <span className="chart-bar-space" aria-hidden="true"><span className="chart-bar" style={{ height: `${month.milliseconds / 3_600_000 / ceiling * 100}%` }}>
+            {month.month === currentMonth && activeIndex !== index && <span className="chart-value">{t.soFar(`${Math.floor(month.minutes / 60)} h`)}</span>}</span></span>
           <span className="chart-month" aria-hidden="true">{new Intl.DateTimeFormat(intlLocales[locale], { month: "short", timeZone: "UTC" }).format(new Date(`${month.month}-01T12:00:00Z`))}</span>
           <span className="chart-year" aria-hidden="true">{index === 0 || month.month.endsWith("-01") ? month.month.slice(0, 4) : "\u00a0"}</span>
         </button>)}
         {active && <div className="chart-tooltip" role="tooltip" id={tooltipId}><span>{monthLabel(active.month, locale)}</span><Duration minutes={active.minutes} /></div>}
       </div>
     </div>
-    <p className="chart-hint">{t.chartHint}</p>
   </div>;
 }

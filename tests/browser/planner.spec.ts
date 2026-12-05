@@ -71,7 +71,7 @@ test("plans the signed-in student's remaining hours by month and weekday even af
   await expect(page.locator(".plan-metrics")).toContainText("45 h 30 min");
   await page.getByRole("button", { name: "Français", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Planning mensuel" })).toBeVisible();
-  await page.getByRole("combobox", { name: "Apparence" }).selectOption("dark");
+  await page.getByRole("radiogroup", { name: "Apparence" }).getByRole("radio", { name: "Sombre" }).check();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   for (const width of [390, 320, 768]) {
     await page.setViewportSize({ width, height: 900 });
