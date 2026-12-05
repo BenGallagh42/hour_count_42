@@ -20,10 +20,13 @@ test("plans the signed-in student's remaining hours by month and weekday even af
     const params = new URL(route.request().url()).searchParams;
     requests.push(params);
     const peer = params.has("login");
-    const minutes = peer ? 125 : ownMinutes, month = params.get("start");
+    const minutes = peer ? 125 : ownMinutes, month = params.get("start")!;
+    // Months before the current one have no time, so nothing is carried into December.
+    const months = ["2026-09", "2026-10", "2026-11", "2026-12"].filter(item => item >= month)
+      .map(item => ({ month: item, minutes: item === "2026-12" ? minutes : 0, milliseconds: (item === "2026-12" ? minutes : 0) * 60000 }));
     return route.fulfill({ json: {
       user: peer ? { id: 88, login: "other-user" } : { id: 42, login: "student42" },
-      startMonth: month, months: [{ month, minutes, milliseconds: minutes * 60000 }],
+      startMonth: month, months,
       totalMinutes: minutes, totalMilliseconds: minutes * 60000, asOf, timeZone: params.get("timezone"), hasActiveSession: false,
     } });
   });
@@ -34,7 +37,7 @@ test("plans the signed-in student's remaining hours by month and weekday even af
   await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("2 h 05 min");
   await page.getByRole("link", { name: "Monthly planner" }).click();
   await expect(page.locator(".plan-metrics")).toContainText("70 h 00 min");
-  expect(requests.at(-1)?.get("start")).toBe("2026-12");
+  expect(requests.at(-1)?.get("start")).toBe("2026-10");
   expect(requests.at(-1)?.has("login")).toBe(false);
   await page.getByLabel("Hours", { exact: true }).fill("80");
   await page.getByLabel("Minutes", { exact: true }).fill("30");
