@@ -173,3 +173,30 @@ test("the planner deducts hours carried into the current month", async ({ page, 
   await expect(metrics).not.toContainText("From");
   await expect(metrics.locator("div").filter({ hasText: "Left to log" })).toContainText("100 h 00 min");
 });
+
+test("the current month keeps its in-progress label once met", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  await expect(row(page, "December 2026").locator(".current-month")).toHaveCount(0);
+  await changeRequirement(page, "December 2026", "30");
+  await expect(row(page, "December 2026").locator(".requirement-badge")).toHaveAttribute("data-status", "met");
+  await expect(row(page, "December 2026").locator(".current-month")).toHaveText("In progress");
+});
+
+test("the edit button reads the required hours without the slash", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  await expect(page.getByRole("button", { name: "Change required hours for November 2026: 100 h", exact: true })).toBeVisible();
+  await expect(row(page, "November 2026").locator(".requirement-edit")).toContainText("/ 100 h");
+});
+
+test("only the field with the mistake is marked invalid", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  await changeRequirement(page, "November 2026", "80", "60");
+  const form = page.getByRole("form", { name: "Required hours, November 2026" });
+  await expect(form.getByLabel("Minutes", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByLabel("Hours", { exact: true })).toHaveAttribute("aria-invalid", "false");
+  await form.getByLabel("Minutes", { exact: true }).fill("0");
+  await form.getByLabel("Hours", { exact: true }).fill("");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByLabel("Hours", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByLabel("Minutes", { exact: true })).toHaveAttribute("aria-invalid", "false");
+});

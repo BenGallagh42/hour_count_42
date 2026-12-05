@@ -52,7 +52,7 @@ export default function LogtimeReport({ result, locale, onRefresh, requirements 
             <tbody>{result.months.slice().reverse().map(month => {
               const requirement = requirements?.byMonth[month.month];
               return <tr key={month.month} data-active={month.month === activeMonth}>
-                <th scope="row"><span className="month-name">{monthLabel(month.month, locale)}</span>{month.month === snapshotMonth && !requirement && <span className="current-month">{t.currentMonth}</span>}</th>
+                <th scope="row"><span className="month-name">{monthLabel(month.month, locale)}</span>{month.month === snapshotMonth && requirement?.status !== "inProgress" && <span className="current-month">{t.currentMonth}</span>}</th>
                 <td>{requirement && requirements ? <MonthRequirementCell requirement={requirement} monthName={monthLabel(month.month, locale)} locale={locale}
                   onSave={minutes => requirements.save(month.month, minutes)} /> : <><Duration minutes={month.minutes} />
                   <div className="month-meter" aria-hidden="true"><span style={{ "--bar-width": `${month.milliseconds / maxTime * 100}%` } as CSSProperties} /></div></>}</td>

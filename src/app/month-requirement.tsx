@@ -16,7 +16,7 @@ export default function MonthRequirementCell({ requirement, monthName, locale, o
   const [editing, setEditing] = useState(false);
   const [hours, setHours] = useState("");
   const [minutes, setMinutes] = useState("");
-  const [invalid, setInvalid] = useState(false);
+  const [invalid, setInvalid] = useState<{ hours: boolean; minutes: boolean } | null>(null);
   const [temporary, setTemporary] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const hoursInput = useRef<HTMLInputElement>(null);
@@ -31,15 +31,16 @@ export default function MonthRequirementCell({ requirement, monthName, locale, o
   function open() {
     setHours(String(Math.floor(required / 60)));
     setMinutes(String(required % 60));
-    setInvalid(false);
+    setInvalid(null);
     setEditing(true);
   }
 
   function save(event: FormEvent) {
     event.preventDefault();
-    const valid = /^\d+$/.test(hours) && /^\d+$/.test(minutes) && Number(minutes) <= 59;
     const targetMinutes = Number(hours) * 60 + Number(minutes);
-    if (!valid || !Number.isSafeInteger(targetMinutes)) { setInvalid(true); return; }
+    // Mark only the field that needs fixing.
+    const wrong = { hours: !/^\d+$/.test(hours) || !Number.isSafeInteger(targetMinutes), minutes: !/^\d+$/.test(minutes) || Number(minutes) > 59 };
+    if (wrong.hours || wrong.minutes) { setInvalid(wrong); return; }
     setTemporary(!onSave(targetMinutes));
     setEditing(false);
   }
@@ -64,7 +65,7 @@ export default function MonthRequirementCell({ requirement, monthName, locale, o
         <span className="requirement-count">{Math.floor(counted / 60)}<span className="sr-only"> {t.hoursCounted}, {t.requirementStatus[status]}</span>
           {status === "met" && <Icon name="check" />}{status === "short" && <Icon name="cross" />}</span>
         <button ref={editButton} type="button" className="requirement-edit" aria-expanded={editing} onClick={() => editing ? setEditing(false) : open()}>
-          <span className="sr-only">{t.changeRequired} {monthName}: </span>/ {hoursText(required)}<Icon name="edit" />
+          <span className="sr-only">{t.changeRequired} {monthName}: </span><span aria-hidden="true">/ </span>{hoursText(required)}<Icon name="edit" />
         </button>
       </span>
     </div>
@@ -76,9 +77,9 @@ export default function MonthRequirementCell({ requirement, monthName, locale, o
       onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); setEditing(false); } }}>
       <span aria-hidden="true">{t.required}</span>
       <span className="requirement-field"><input ref={hoursInput} aria-label={t.hoursLabel} type="number" inputMode="numeric" min="0" step="1" value={hours}
-        aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined} onChange={event => { setHours(event.target.value); setInvalid(false); }} /><span aria-hidden="true">h</span></span>
+        aria-invalid={invalid?.hours ?? false} aria-describedby={invalid?.hours ? errorId : undefined} onChange={event => { setHours(event.target.value); setInvalid(null); }} /><span aria-hidden="true">h</span></span>
       <span className="requirement-field"><input aria-label={t.minutesLabel} type="number" inputMode="numeric" min="0" max="59" step="1" value={minutes}
-        aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined} onChange={event => { setMinutes(event.target.value); setInvalid(false); }} /><span aria-hidden="true">min</span></span>
+        aria-invalid={invalid?.minutes ?? false} aria-describedby={invalid?.minutes ? errorId : undefined} onChange={event => { setMinutes(event.target.value); setInvalid(null); }} /><span aria-hidden="true">min</span></span>
       <button className="primary-button" type="submit">{t.save}</button>
       <button className="text-button" type="button" onClick={() => setEditing(false)}>{t.cancel}</button>
       {invalid && <p id={errorId} className="requirement-error" role="alert">{t.invalidRequired}</p>}
