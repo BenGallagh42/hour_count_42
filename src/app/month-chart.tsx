@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { intlLocales, messages, type Locale } from "@/lib/i18n";
 import type { MonthTotal } from "@/lib/logtime";
 import { adjacentMonth } from "@/lib/planner";
@@ -15,6 +15,10 @@ export default function MonthChart({ months, locale, currentMonth, carried, onAc
   const t = messages[locale];
   const tooltipId = useId();
   const root = useRef<HTMLDivElement>(null);
+  // When the tooltip moves away from a resting cursor, the browser reports the column now under it at the
+  // same position. Only a pointer that changed position may take over from the keyboard.
+  const lastPointer = useRef<string | null>(null);
+  const pointerMoved = (event: ReactPointerEvent<HTMLElement>) => lastPointer.current !== `${event.clientX},${event.clientY}`;
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [showCarried, setShowCarried] = useState(true);
   const carriedOf = (month: string) => carried && showCarried ? carried[month] ?? 0 : 0;
@@ -48,7 +52,8 @@ export default function MonthChart({ months, locale, currentMonth, carried, onAc
   }, [activeIndex]);
 
   return <div className="month-chart" ref={root}
-    onPointerLeave={event => { if (event.pointerType !== "touch" && !root.current?.querySelector(":focus-visible")) setActiveIndex(null); }}
+    onPointerMove={event => { lastPointer.current = `${event.clientX},${event.clientY}`; }}
+    onPointerLeave={event => { lastPointer.current = null; if (event.pointerType !== "touch" && !root.current?.querySelector(":focus-visible")) setActiveIndex(null); }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setActiveIndex(null); }}>
     <div className="chart-heading"><h3 className="sr-only">{t.overview}</h3>{months.length > 12 && <span>{t.latestTwelve}</span>}
       {carried && <div className="chart-options">
@@ -66,7 +71,7 @@ export default function MonthChart({ months, locale, currentMonth, carried, onAc
           aria-describedby={activeIndex === index ? tooltipId : undefined}
           data-active={activeIndex === index} data-label={index % 3 === 0 || index === visibleMonths.length - 1}
           data-edge={index === 0 || index === visibleMonths.length - 1} data-current={month.month === currentMonth || undefined}
-          onPointerEnter={event => { if (event.pointerType !== "touch") setActiveIndex(index); }}
+          onPointerMove={event => { if (event.pointerType !== "touch" && pointerMoved(event) && activeIndex !== index) setActiveIndex(index); }}
           onFocus={() => setActiveIndex(index)} onClick={() => setActiveIndex(index)}
           onKeyDown={event => {
             const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? visibleMonths.length - 1 : null;
